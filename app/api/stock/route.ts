@@ -16,6 +16,20 @@ const no = (error: string) => Response.json({ error }, { status: 400 });
 export async function GET(req: Request) {
   try {
     const vista = new URL(req.url).searchParams.get('vista');
+    // Stock valorizado: solo con la clave de Juampi (los empleados usan la app sin ver el valor total).
+    if (vista === 'valor') {
+      if (!process.env.STOCK_CLAVE || req.headers.get('x-clave') !== process.env.STOCK_CLAVE) return Response.json({ error: 'Contraseña incorrecta' }, { status: 401 });
+      const r = await resumen();
+      const porCat: Record<string, { valor: number; unidades: number }> = {};
+      let total = 0, unidades = 0;
+      const items = r.filas.filter((f) => (f.stock ?? 0) > 0).map((f) => ({ sku: f.sku, nombre: f.nombre, categoria: f.categoria, stock: f.stock!, costo: f.costo, valor: f.costo != null ? f.stock! * f.costo : null }));
+      for (const it of items) {
+        const c = (porCat[it.categoria] ??= { valor: 0, unidades: 0 });
+        c.unidades += it.stock; unidades += it.stock;
+        if (it.valor != null) { c.valor += it.valor; total += it.valor; }
+      }
+      return Response.json({ actualizado: r.actualizado, total, unidades, porCat, items: items.sort((a, b) => (b.valor ?? 0) - (a.valor ?? 0)), sinCosto: items.filter((i) => i.costo == null).length }, { headers: { 'cache-control': 'no-store' } });
+    }
     return Response.json(vista === 'eq' ? await listaEquivalencias() : await resumen(), { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
     return Response.json({ error: String((e as Error).message ?? e) }, { status: 500 });
