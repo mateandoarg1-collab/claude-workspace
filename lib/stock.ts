@@ -110,7 +110,7 @@ export async function catalogo(): Promise<Producto[]> {
     (vr.values ?? []).forEach((f, j) => {
       const sku = String(f[5] ?? '').trim().toUpperCase();
       const nombre = String(f[0] ?? '').replace(/\s+/g, ' ').trim();
-      if (!SKU_RX.test(sku)) { if (nombre && !/^nombre$/i.test(nombre)) sinSku.push({ categoria: tabs[i], fila: j + 2, nombre, sku }); return; }
+      if (!SKU_RX.test(sku)) { if (nombre && !/^nombre$/i.test(nombre) && !/^[\d.,$ ]+$/.test(nombre)) sinSku.push({ categoria: tabs[i], fila: j + 2, nombre, sku }); return; }
       if (vistos.has(sku) || OCULTOS.has(sku)) return;
       vistos.add(sku);
       out.push({ sku, nombre: String(f[0] ?? '').replace(/\s+/g, ' ').trim(), categoria: tabs[i], fila: j + 2, costo: aNumero(f[6]),
