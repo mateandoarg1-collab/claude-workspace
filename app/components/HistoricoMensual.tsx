@@ -5,7 +5,7 @@ import CanalMarca, { type CanalId } from './CanalMarca';
 
 type Fila = { mes: string; canal: string; monto: number; ventas: number };
 
-const CANALES: CanalId[] = ['online', 'ml', 'local', 'shopify', 'mayorista'];
+const CANALES: CanalId[] = ['online', 'ml', 'local', 'mayorista']; // Shopify fuera desde 28-nov-2026 (ya no se vende ni se pauta)
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const nomMes = (m: string) => `${MESES[Number(m.slice(5, 7)) - 1]} ${m.slice(2, 4)}`;
 const millones = (n: number) => (n ? `$${(n / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} M` : '—');

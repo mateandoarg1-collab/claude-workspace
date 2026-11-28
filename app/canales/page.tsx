@@ -57,9 +57,7 @@ export default function Canales() {
   const ml = useApi<Venta & { ads: number | null; cmv?: number | null; sinCosto?: number }>(`/api/ml/periodo?periodo=${periodo}`);
   const dolar = useApi<{ compra: number; venta: number; fecha: string; meses: Record<string, number> }>('/api/dolar');
   const usd = (pesos: number) => (dolar.data?.venta ? `US$ ${Math.round(pesos / dolar.data.venta).toLocaleString('es-AR')}` : '');
-  const shopify = useApi<Venta & { cmv?: { cmv: number; sinCosto: number; montoTransf: number } | { error: string } }>(`/api/shopify?periodo=${periodo}`);
   const meta = useApi<{ spend: number | null; motivo?: string }>(`/api/meta?periodo=${periodo}`);
-  const metaShop = useApi<{ spend: number | null; motivo?: string }>(`/api/meta?cuenta=shopify&periodo=${periodo}`);
   const metaMay = useApi<{ spend: number | null; motivo?: string }>(`/api/meta?cuenta=mayorista&periodo=${periodo}`);
   const gads = useApi<{ spend: number | null; conversiones?: number; valor?: number; motivo?: string }>(`/api/google-ads?periodo=${periodo}`);
   const tiktok = useApi<{ spend: number | null; motivo?: string; fuente?: string }>(`/api/tiktok?periodo=${periodo}`);
@@ -111,7 +109,6 @@ export default function Canales() {
     { id: 'local' as CanalId, nombre: 'Local Físico', monto: (emp?.acordarMonto ?? 0) + (caja.data?.amount ?? 0), cantidad: (emp?.acordarCant ?? 0) + (caja.data?.orders ?? 0),
       fuente: caja.err ? `Error caja: ${caja.err}` : desdeAR(periodo) >= '2026-11-09' ? 'Caja del local (mateando-local)' : `Hasta 8-nov: ${emp ? `${empFuente} (Acordar)` : empFuente} · desde 9-nov: caja del local`,
       hace: emp?.updatedAt && desdeAR(periodo) < '2026-11-09' ? hace(emp.updatedAt, ahora) : '' },
-    { id: 'shopify' as CanalId, nombre: 'Shopify (mateando.com)', monto: shopify.data?.amount ?? 0, cantidad: shopify.data?.orders ?? 0, fuente: fuente(shopify, 'API en vivo · lo que pagó el cliente (pedidos pagados, sin envío)') },
     { id: 'mayorista' as CanalId, nombre: 'Mayorista', monto: mayorista.data?.amount ?? 0, cantidad: mayorista.data?.orders ?? 0, fuente: fuente(mayorista, `Google Sheets (${mayorista.data?.tab ?? '—'})`) },
   ];
 
@@ -126,7 +123,6 @@ export default function Canales() {
   const googleDetalle = `${Math.round(gConv).toLocaleString('es-AR')} ventas atribuidas por Google${gValorReal ? '' : ` × ticket promedio ${fmt(ticketOnline)}`} · cuenta 534-660-6046`;
   const roas = [
     { nombre: 'Mercado Libre', canal: 'ml' as CanalId, detalle: 'Product Ads (API ML)', ventas: monto('ml'), pauta: ml.data ? ml.data.ads : undefined, falta: 'No se pudo leer la publicidad de ML' },
-    { nombre: 'Meta Shopify', canal: 'shopify' as CanalId, detalle: 'Shopify (mateando.com) · cuenta MATEANDO - SHOPIFY (+8% comisión)', ventas: monto('shopify'), pauta: metaShop.data ? metaShop.data.spend : undefined, falta: metaShop.data?.motivo ?? '' },
     { nombre: 'Meta Mayorista', canal: 'mayorista' as CanalId, detalle: 'Mayorista · cuenta MATEANDO-MANYCHAT (mensajes, +8% comisión)', ventas: monto('mayorista'), pauta: metaMay.data ? metaMay.data.spend : undefined, falta: metaMay.data?.motivo ?? '' },
     { nombre: 'Meta Ads', canal: 'online' as CanalId, detalle: 'Tienda Online (Empretienda) · 2 cuentas (MATEANDO2 +8% comisión)', ventas: monto('online'), pauta: meta.data ? meta.data.spend : undefined, falta: meta.data?.motivo ?? '' },
     { nombre: 'Google Ads', canal: 'online' as CanalId, detalle: googleDetalle, ventas: googleVentas, pauta: gads.data ? gads.data.spend : undefined, falta: gads.data?.motivo ?? '' },
@@ -144,8 +140,8 @@ export default function Canales() {
   const ventaTotal = canales.reduce((t, c) => t + c.monto, 0);
   const bloques: { titulo: string; detalle: string; ventas: number; piezas: Pieza[] }[] = [
     { titulo: 'Meta + Empretienda', detalle: 'Venta de la Tienda Online contra la pauta de Meta (2 cuentas)', ventas: monto('online'), piezas: [pieza('Meta Ads')] },
-    { titulo: 'Ecommerce total', detalle: 'Tienda Online + Shopify contra Meta, Meta Shopify, Google y TikTok', ventas: monto('online') + monto('shopify'),
-      piezas: [pieza('Meta Ads'), pieza('Meta Shopify'), pieza('Google Ads', `${fmt(googleVentas)} atribuidas por Google · ROAS ${fmtRoas(googleVentas, fila('Google Ads').pauta)}`), pieza('TikTok Ads')] },
+    { titulo: 'Ecommerce total', detalle: 'Tienda Online contra Meta, Google y TikTok', ventas: monto('online'),
+      piezas: [pieza('Meta Ads'), pieza('Google Ads', `${fmt(googleVentas)} atribuidas por Google · ROAS ${fmtRoas(googleVentas, fila('Google Ads').pauta)}`), pieza('TikTok Ads')] },
     { titulo: 'Mercado Libre', detalle: 'Venta de Meli contra Mercado Libre Ads', ventas: monto('ml'), piezas: [pieza('Mercado Libre')] },
     { titulo: 'Mayorista', detalle: 'Venta mayorista contra la pauta de Meta Mayorista', ventas: monto('mayorista'), piezas: [pieza('Meta Mayorista')] },
     { titulo: 'General Mateando', detalle: 'Toda la venta (todos los canales, también el Local) contra toda la pauta', ventas: ventaTotal, piezas: roas.map((r) => pieza(r.nombre)) },
@@ -164,7 +160,6 @@ export default function Canales() {
   // de la tabla; Meli usa los costos de Escalafy por MLA; Shopify el SKU de cada producto con la planilla Costos JP.
   const cmvEmp = manual?.cmv?.find((c) => c.periodo === periodo) ?? null;
   const pct = (cmv: number, fact: number) => (fact > 0 ? cmv / fact : null);
-  const shopCmv = shopify.data?.cmv && 'cmv' in shopify.data.cmv ? shopify.data.cmv : null;
   // Parte de las ventas que lleva IVA, según medio de pago (JP, 21-oct-2026): Meli todo; Tienda Online y Shopify todo
   // menos transferencia; Local solo Mercado Pago (Point/QR), con el reparto del mes del panel del local.
   // Sin el dato de medio de pago se asume que todo lleva IVA.
@@ -172,14 +167,12 @@ export default function Canales() {
     parte != null && total > 0 ? Math.min(1, Math.max(0, parte / total)) : sinDato;
   const partConIva = (id: CanalId, fact: number) =>
     id === 'online' ? 1 - share(cmvEmp?.onlineTransf, fact, 0)
-      : id === 'shopify' ? 1 - share(shopCmv?.montoTransf, fact, 0)
       : id === 'local' ? share(localMes.data?.mp.amount, localMes.data?.amount ?? 0, 1)
       : 1;
   const filasCmv = [
     { id: 'online' as CanalId, fact: monto('online'), pct: cmvEmp ? pct(cmvEmp.onlineCmv + cmvEmp.onlinePack, cmvEmp.onlineFact) : null, nota: 'productos + packaging y caja de despacho' },
     { id: 'ml' as CanalId, fact: monto('ml'), pct: ml.data?.cmv != null ? pct(ml.data.cmv, monto('ml')) : null, nota: ml.data?.sinCosto ? `costos Escalafy · ${ml.data.sinCosto} u. sin costo` : 'costos Escalafy (con bombilla y packaging)' },
     { id: 'local' as CanalId, fact: monto('local'), pct: cmvEmp ? pct(cmvEmp.localCmv + cmvEmp.localPack, cmvEmp.localFact) : null, nota: 'productos + 1 bolsa por pedido' },
-    { id: 'shopify' as CanalId, fact: monto('shopify'), pct: shopCmv ? pct(shopCmv.cmv, monto('shopify')) : null, nota: shopCmv?.sinCosto ? `planilla de costos por SKU · ${shopCmv.sinCosto} u. sin costo` : 'planilla de costos por SKU' },
   ].map((f) => ({ ...f, cmv: f.pct != null ? Math.round(f.pct * f.fact) : null, iva: partConIva(f.id, f.fact) }));
   const pv = (id: CanalId) => posventa.data?.[id] ?? 0; // costo de posventa (planilla POSTVENTA - MAU)
   const conCmv = filasCmv.filter((f) => f.cmv != null);
@@ -192,7 +185,7 @@ export default function Canales() {
 
   const totalGeneral = canales.reduce((s, c) => s + c.monto, 0);
   const totalVentas = canales.reduce((s, c) => s + c.cantidad, 0);
-  const cargando = !manual || !ml.data || !shopify.data || !mayorista.data;
+  const cargando = !manual || !ml.data || !mayorista.data;
 
   return (
     <div className="min-h-screen bg-slate-950">
@@ -304,7 +297,7 @@ export default function Canales() {
                       if (cc?.margen != null) { gan += cc.margen * cc.venta; ven += cc.venta; }
                     }
                     const t = ven ? gan / ven : null;
-                    return <span className={t != null && t < 0 ? 'text-rose-400' : 'text-emerald-300'} title="Tienda + Meli + Local + Mayorista, sin las ventas sin costo (Shopify sin cálculo)">{t == null ? '—' : `${Math.round(t * 100)}%`}</span>;
+                    return <span className={t != null && t < 0 ? 'text-rose-400' : 'text-emerald-300'} title="Tienda + Meli + Local + Mayorista, sin las ventas sin costo">{t == null ? '—' : `${Math.round(t * 100)}%`}</span>;
                   })() : <span className="text-slate-500 font-normal">…</span>}
                 </td>
                 <td className="hidden sm:table-cell"></td>
@@ -388,7 +381,7 @@ export default function Canales() {
           </table>
           <p className="text-xs text-slate-500 mt-3">
             Conversión = ventas ÷ visitas del mismo período. Tienda Online: sesiones de Google Analytics en mateandoarg.com contra las ventas online (sin Local).
-            Mercado Libre: visitas a todas las publicaciones contra los pedidos. Pauta por visita = gasto en pauta del canal ÷ visitas. Shopify todavía no tiene fuente de visitas.
+            Mercado Libre: visitas a todas las publicaciones contra los pedidos. Pauta por visita = gasto en pauta del canal ÷ visitas.
           </p>
         </section>
         <section className="bg-slate-900 rounded-2xl border border-slate-800 p-4 sm:p-6">
@@ -443,7 +436,7 @@ export default function Canales() {
           </table>
           <p className="text-xs text-slate-500 mt-3">
             Margen = ventas − CMV − posventa (costo de los reclamos del período, planilla POSTVENTA - MAU), antes de comisiones, envíos y pauta. Costos netos de IVA. «Sin IVA» saca el 21% solo de lo que lleva IVA
-            (como en un estado de resultados): Meli todo; Tienda Online y Shopify todo menos transferencia; Local solo Mercado Pago (reparto del mes).
+            (como en un estado de resultados): Meli todo; Tienda Online todo menos transferencia; Local solo Mercado Pago (reparto del mes).
             Tienda Online y Local: % de costo del listado de productos de Empretienda (se actualiza cada 30 min) aplicado a su facturación. Mayorista todavía no tiene CMV.
           </p>
         </section>
