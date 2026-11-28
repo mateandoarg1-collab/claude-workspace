@@ -110,11 +110,16 @@ async function mayorista(desde: string, hasta: string) {
   ]);
   const titulos = (meta.data.sheets ?? []).map((h) => String(h.properties?.title ?? ''));
   const costoDe = new Map(prod.map((f) => [String(f[0]).trim().toLowerCase(), Number(f[2]) || 0]));
-  const costo = (nombre: string) => {
+  const sinTilde = (t: string) => t.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+  const costo = (nombre: string, fecha = '') => {
     const k = nombre.trim().toLowerCase();
-    const f = prod.find((x) => String(x[0]).trim().toLowerCase() === k);
-    const c = costoDe.get(k) ?? 0;
-    return c || (f?.[6] ? costoDe.get(String(f[6]).trim().toLowerCase()) ?? 0 : 0);
+    const f = prod.find((x) => String(x[0]).trim().toLowerCase() === k) ?? prod.find((x) => sinTilde(String(x[0])) === sinTilde(nombre));
+    const propio = f ? Number(f[2]) || 0 : costoDe.get(k) ?? 0;
+    const cat = f?.[6] ? costoDe.get(String(f[6]).trim().toLowerCase()) ?? 0 : 0;
+    // Desde nov-2026 (Juampi, 28-nov): varios costos propios de App Productos son totales de un pedido, no unitarios
+    // (p. ej. «RANCHERO NEGRO» $68.204). Si el propio supera 1,5× el del producto del catálogo, vale el del catálogo.
+    if (fecha >= '2026-11-01' && cat && propio > cat * 1.5) return cat;
+    return propio || cat;
   };
   const GRABADO = costoDe.get('personalización (grabado láser)') ?? 1100;
   // meses del rango → pestañas
@@ -139,7 +144,7 @@ async function mayorista(desde: string, hasta: string) {
       if (!a && !actual.vendedor && r[1] && !r[3]) actual.vendedor = String(r[1]).trim();
       const q = Number(String(r[2] ?? '').replace(/\D/g, '')) || 0, nombre = String(r[3] ?? '').trim();
       if (q && nombre) {
-        const c = costo(nombre);
+        const c = costo(nombre, actual.fecha);
         if (!c) actual.sinCosto.push(nombre);
         actual.costo += q * (c + (String(r[4]).toUpperCase() === 'TRUE' ? GRABADO : 0));
       }
