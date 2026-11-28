@@ -7,7 +7,7 @@
 // no es lo cobrado (decidido con Juampi, 20-oct-2026).
 const brutas = (o: { subtotalPriceSet: { shopMoney: { amount: string } } }) => Number(o.subtotalPriceSet.shopMoney.amount);
 
-import { desdeAR, type Periodo } from './periodo';
+import { desdeAR, diaSiguiente, hastaAR, type Periodo } from './periodo';
 import { getCostosSku } from './sheets';
 
 const SHOP = 'mateando-argentina.myshopify.com';
@@ -50,7 +50,7 @@ export async function getShopifyVentasRango(desde: string, hasta: string) {
 }
 
 export async function getShopifyVentas(periodo: Periodo = 'mes') {
-  const hasta = periodo === 'ayer' ? ` created_at:<'${desdeAR('hoy')}T00:00:00-03:00'` : '';
+  const hasta = hastaAR(periodo) < desdeAR('hoy') ? ` created_at:<'${diaSiguiente(hastaAR(periodo))}T00:00:00-03:00'` : '';
   const q = `financial_status:paid created_at:>='${desdeAR(periodo)}T00:00:00-03:00'${hasta} -test:true`;
   return ventasConsulta(q);
 }
@@ -123,7 +123,7 @@ const SKU_POR_NOMBRE: [RegExp, string][] = [
 // Consulta aparte de getShopifyVentas para que, si falla, no rompa las ventas. Sin packaging de despacho.
 export async function getShopifyCmv(periodo: Periodo = 'mes') {
   const [token, costos] = await Promise.all([getToken(), getCostosSku()]);
-  const hasta = periodo === 'ayer' ? ` created_at:<'${desdeAR('hoy')}T00:00:00-03:00'` : '';
+  const hasta = hastaAR(periodo) < desdeAR('hoy') ? ` created_at:<'${diaSiguiente(hastaAR(periodo))}T00:00:00-03:00'` : '';
   const q = `financial_status:paid created_at:>='${desdeAR(periodo)}T00:00:00-03:00'${hasta} -test:true`;
   const query = `query($q: String!, $after: String) {
     orders(first: 100, after: $after, query: $q) {

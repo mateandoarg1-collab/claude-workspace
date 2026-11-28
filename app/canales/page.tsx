@@ -7,7 +7,7 @@ import CanalMarca, { type CanalId } from '../components/CanalMarca';
 import CanalDailyChart from '../components/CanalDailyChart';
 import HistoricoMensual from '../components/HistoricoMensual';
 import { EmpretiendaManual, fetchEmpretiendaManual } from '@/lib/manual';
-import { desdeAR, type Periodo } from '@/lib/periodo';
+import { desdeAR, esRango, hastaAR, type Periodo } from '@/lib/periodo';
 
 const fmt = (n: number) => '$' + n.toLocaleString('es-AR', { maximumFractionDigits: 0 });
 
@@ -46,6 +46,12 @@ function useApi<T>(url: string): Estado<T> {
 
 export default function Canales() {
   const [periodo, setPeriodo] = useState<Periodo>('mes');
+  // Rango a elección (calendario): Empretienda tiene datos por día desde el 1-oct-2026.
+  const hoy = desdeAR('hoy');
+  const [rDesde, setRDesde] = useState(`${hoy.slice(0, 8)}01`);
+  const [rHasta, setRHasta] = useState(hoy);
+  const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  const titulo = esRango(periodo) ? `Del ${ddmm(desdeAR(periodo))} al ${ddmm(hastaAR(periodo))}` : PERIODOS.find((p) => p.id === periodo)?.titulo;
   const [grafico, setGrafico] = useState<CanalId | null>(null);
   const [sinIva, setSinIva] = useState(true); // CMV y margen sobre ventas netas de IVA, como el estado de resultados
   const ml = useApi<Venta & { ads: number | null; cmv?: number | null; sinCosto?: number }>(`/api/ml/periodo?periodo=${periodo}`);
@@ -64,6 +70,8 @@ export default function Canales() {
   const caja = useApi<{ amount: number; orders: number }>(`/api/canales/local?periodo=${periodo}`);
   const posventa = useApi<Record<CanalId, number>>(`/api/posventa/costo?periodo=${periodo}`);
   const visitas = useApi<{ online: number | null; ml: number | null }>(`/api/canales/visitas?periodo=${periodo}`);
+  const empRango = useApi<{ totalMonto: number; totalCant: number; acordarMonto: number; acordarCant: number; primerDia: string | null; desde: string }>(
+    esRango(periodo) ? `/api/canales/empretienda?periodo=${periodo}` : '/api/canales/empretienda?periodo=mes');
   const [manual, setManual] = useState<EmpretiendaManual | null>(null);
 
   const [ahora, setAhora] = useState(() => Date.now());
@@ -74,18 +82,24 @@ export default function Canales() {
   }, []);
 
   // Empretienda (lo sube mateandobot): Acordar = Local, el resto = Online. Solo si es del período actual.
-  const emp = manual?.metricas?.find((m) => m.periodo === periodo && m.desde === desdeAR(periodo)) ?? null;
-  const empFuente = emp
-    ? `Empretienda Métricas · ${new Date(emp.updatedAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`
-    : manual ? 'Sin datos de mateandobot para este período' : '';
+  // Con un rango del calendario, Empretienda sale de la suma de sus Métricas día por día (empretienda_diario).
+  const emp = esRango(periodo)
+    ? (empRango.data ? { ...empRango.data, updatedAt: '' } : null)
+    : manual?.metricas?.find((m) => m.periodo === periodo && m.desde === desdeAR(periodo)) ?? null;
+  const empFuente = esRango(periodo)
+    ? (empRango.err ? `Error: ${empRango.err}` : !empRango.data ? 'Cargando…'
+      : `Empretienda Métricas por día${empRango.data.primerDia && empRango.data.primerDia > empRango.data.desde ? ` (hay datos desde el ${ddmm(empRango.data.primerDia)})` : ''}`)
+    : emp
+      ? `Empretienda Métricas · ${new Date(emp.updatedAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`
+      : manual ? 'Sin datos de mateandobot para este período' : '';
 
   const fuente = (s: Estado<unknown>, ok: string) => (s.err ? `Error: ${s.err}` : s.data ? ok : 'Cargando…');
   const canales = [
-    { id: 'online' as CanalId, nombre: 'Tienda Online (.com)', monto: emp ? emp.totalMonto - emp.acordarMonto : 0, cantidad: emp ? emp.totalCant - emp.acordarCant : 0, fuente: emp ? `${empFuente} (total − Acordar)` : empFuente, hace: emp ? hace(emp.updatedAt, ahora) : '' },
+    { id: 'online' as CanalId, nombre: 'Tienda Online (.com)', monto: emp ? emp.totalMonto - emp.acordarMonto : 0, cantidad: emp ? emp.totalCant - emp.acordarCant : 0, fuente: emp ? `${empFuente} (total − Acordar)` : empFuente, hace: emp?.updatedAt ? hace(emp.updatedAt, ahora) : '' },
     { id: 'ml' as CanalId, nombre: 'Mercado Libre', monto: ml.data?.amount ?? 0, cantidad: ml.data?.orders ?? 0, fuente: fuente(ml, 'API en vivo') },
     { id: 'local' as CanalId, nombre: 'Local Físico', monto: (emp?.acordarMonto ?? 0) + (caja.data?.amount ?? 0), cantidad: (emp?.acordarCant ?? 0) + (caja.data?.orders ?? 0),
       fuente: caja.err ? `Error caja: ${caja.err}` : desdeAR(periodo) >= '2026-11-09' ? 'Caja del local (mateando-local)' : `Hasta 8-nov: ${emp ? `${empFuente} (Acordar)` : empFuente} · desde 9-nov: caja del local`,
-      hace: emp && desdeAR(periodo) < '2026-11-09' ? hace(emp.updatedAt, ahora) : '' },
+      hace: emp?.updatedAt && desdeAR(periodo) < '2026-11-09' ? hace(emp.updatedAt, ahora) : '' },
     { id: 'shopify' as CanalId, nombre: 'Shopify (mateando.com)', monto: shopify.data?.amount ?? 0, cantidad: shopify.data?.orders ?? 0, fuente: fuente(shopify, 'API en vivo · lo que pagó el cliente (pedidos pagados, sin envío)') },
     { id: 'mayorista' as CanalId, nombre: 'Mayorista', monto: mayorista.data?.amount ?? 0, cantidad: mayorista.data?.orders ?? 0, fuente: fuente(mayorista, `Google Sheets (${mayorista.data?.tab ?? '—'})`) },
   ];
@@ -191,7 +205,7 @@ export default function Canales() {
         <AvisoTildador />
         <section className="bg-slate-900 rounded-2xl border border-slate-800 p-4 sm:p-6">
           <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
-            <h2 className="text-lg font-semibold">{PERIODOS.find((p) => p.id === periodo)?.titulo}</h2>
+            <h2 className="text-lg font-semibold">{titulo}</h2>
             <div className="inline-flex rounded-lg border border-slate-800 p-0.5 bg-slate-950">
               {PERIODOS.map((p) => (
                 <button
@@ -203,6 +217,19 @@ export default function Canales() {
                 </button>
               ))}
             </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2 -mt-2 mb-4 text-sm">
+            <span className="text-slate-400">De</span>
+            <input type="date" className="rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-slate-100" value={rDesde} min="2026-01-01" max={rHasta}
+              onChange={(e) => setRDesde(e.target.value)} />
+            <span className="text-slate-400">a</span>
+            <input type="date" className="rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-slate-100" value={rHasta} min={rDesde} max={hoy}
+              onChange={(e) => setRHasta(e.target.value)} />
+            <button disabled={!rDesde || !rHasta || rDesde > rHasta}
+              onClick={() => setPeriodo(`${rDesde}_${rHasta}`)}
+              className={`px-3 py-1.5 rounded-md transition-colors disabled:opacity-40 ${esRango(periodo) ? 'bg-emerald-600 text-white' : 'border border-slate-800 text-slate-300 hover:text-white'}`}>
+              Ver rango
+            </button>
           </div>
           <table className={`w-full text-sm ${cargando ? 'opacity-60' : ''}`}>
             <thead className="text-left text-xs uppercase text-slate-400">

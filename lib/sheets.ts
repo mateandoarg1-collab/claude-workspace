@@ -66,7 +66,13 @@ export async function getMayoristaPeriodo(periodo: Periodo) {
   if (periodo === 'mes') return getMayoristaSummary();
   const desde = desdeAR(periodo);
   const hasta = hastaAR(periodo);
-  const tabs = [...new Set([desde, hasta].map((d) => currentTabName(new Date(`${d}T12:00:00-03:00`))))];
+  // Una pestaña por mes del rango (un rango del calendario puede abarcar varios meses).
+  const meses: string[] = [];
+  for (let d = `${desde.slice(0, 7)}-01`; d <= hasta; ) {
+    meses.push(d);
+    const x = new Date(`${d}T12:00:00Z`); x.setUTCMonth(x.getUTCMonth() + 1); d = x.toISOString().slice(0, 10);
+  }
+  const tabs = [...new Set(meses.map((d) => currentTabName(new Date(`${d}T12:00:00-03:00`))))];
   const sheets = google.sheets({ version: 'v4', auth: getAuth() });
   let orders = 0;
   let amount = 0;
