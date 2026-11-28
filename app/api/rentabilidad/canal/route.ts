@@ -177,7 +177,10 @@ async function obtener(req: Request) {
   try {
     const q = new URL(req.url).searchParams;
     const canal = q.get('canal') === 'mayorista' ? 'mayorista' : 'local';
-    const { desde, hasta } = rango(q.get('periodo') ?? 'mes');
+    // ?desde=YYYY-MM-DD&hasta=YYYY-MM-DD para un rango a medida (calendario de /canales)
+    const dia = /^\d{4}-\d{2}-\d{2}$/;
+    const { desde, hasta } = dia.test(q.get('desde') ?? '') && dia.test(q.get('hasta') ?? '')
+      ? { desde: q.get('desde')!, hasta: q.get('hasta')! } : rango(q.get('periodo') ?? 'mes');
     const r = canal === 'local' ? await local(desde, hasta, new URL(req.url).origin) : await mayorista(desde, hasta);
     const ganancia = r.lineas.reduce((s, l) => s + l.monto, 0);
     const ventaNeta = r.lineas[0].monto;

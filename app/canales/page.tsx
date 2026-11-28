@@ -72,6 +72,17 @@ export default function Canales() {
   const visitas = useApi<{ online: number | null; ml: number | null }>(`/api/canales/visitas?periodo=${periodo}`);
   const empRango = useApi<{ totalMonto: number; totalCant: number; acordarMonto: number; acordarCant: number; primerDia: string | null; desde: string }>(
     esRango(periodo) ? `/api/canales/empretienda?periodo=${periodo}` : '/api/canales/empretienda?periodo=mes');
+  // Profit de cada canal = la ganancia de su pestaña de Rentabilidad (variable, después de pauta), para el mismo período.
+  const rq = `desde=${desdeAR(periodo)}&hasta=${hastaAR(periodo)}`;
+  type Gan = { ganancia: number; margen: number | null; sinCosto?: number };
+  const rTienda = useApi<{ total: Gan }>(`/api/tienda/rentabilidad?canal=online&${rq}`);
+  const rMeli = useApi<{ total: Gan }>(`/api/ml/rentabilidad?${rq}`);
+  const rLocal = useApi<Gan>(`/api/rentabilidad/canal?canal=local&${rq}`);
+  const rMay = useApi<Gan>(`/api/rentabilidad/canal?canal=mayorista&${rq}`);
+  const profit: Partial<Record<CanalId, Estado<Gan>>> = {
+    online: { data: rTienda.data?.total ?? null, err: rTienda.err }, ml: { data: rMeli.data?.total ?? null, err: rMeli.err },
+    local: rLocal, mayorista: rMay,
+  };
   const [manual, setManual] = useState<EmpretiendaManual | null>(null);
 
   const [ahora, setAhora] = useState(() => Date.now());
@@ -237,6 +248,7 @@ export default function Canales() {
                 <th className="py-2">Canal</th>
                 <th className="text-right"><span className="sm:hidden">$</span><span className="hidden sm:inline">Facturación</span></th>
                 <th className="text-right pl-4">Ventas</th>
+                <th className="text-right pl-4">Profit</th>
                 <th className="hidden sm:table-cell text-right pl-4">Fuente</th>
               </tr>
             </thead>
@@ -257,6 +269,23 @@ export default function Canales() {
                     {c.monto > 0 && <div className="text-[11px] text-slate-500">{usd(c.monto)}</div>}
                   </td>
                   <td className="text-right tabular-nums pl-4">{c.cantidad}</td>
+                  <td className="text-right tabular-nums pl-4">
+                    {(() => {
+                      const g = profit[c.id];
+                      if (!g) return <span className="text-slate-600" title="Sin cálculo de rentabilidad">—</span>;
+                      if (g.err) return <span className="text-xs text-red-400" title={g.err}>error</span>;
+                      if (!g.data) return <span className="text-slate-500">…</span>;
+                      return (
+                        <>
+                          <span className={g.data.ganancia < 0 ? 'text-rose-400' : 'text-emerald-300'}>{fmt(g.data.ganancia)}</span>
+                          <div className="text-[11px] text-slate-500">
+                            {g.data.margen != null ? `${Math.round(g.data.margen * 100)}%` : ''}
+                            {g.data.sinCosto ? <span className="text-amber-400" title="Ventas con productos sin costo: el profit sale inflado"> · {g.data.sinCosto} sin costo</span> : null}
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </td>
                   <td className="hidden sm:table-cell text-right text-xs text-slate-500 pl-4">{c.fuente}</td>
                 </tr>
               ))}
@@ -267,6 +296,12 @@ export default function Canales() {
                   <div className="text-xs font-semibold text-emerald-300">{usd(totalGeneral)}</div>
                 </td>
                 <td className="text-right tabular-nums pl-4">{totalVentas}</td>
+                <td className="text-right tabular-nums pl-4">
+                  {Object.values(profit).every((g) => g?.data) ? (() => {
+                    const t = Object.values(profit).reduce((a, g) => a + (g?.data?.ganancia ?? 0), 0);
+                    return <span className={t < 0 ? 'text-rose-400' : 'text-emerald-300'} title="Tienda + Meli + Local + Mayorista (Shopify sin cálculo)">{fmt(t)}</span>;
+                  })() : <span className="text-slate-500 font-normal">…</span>}
+                </td>
                 <td className="hidden sm:table-cell"></td>
               </tr>
             </tbody>
