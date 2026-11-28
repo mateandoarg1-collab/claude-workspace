@@ -2,6 +2,7 @@ import { conCache } from '@/lib/cache';
 import { getRentabilidadTienda, getShopifyParaMachado, type VentaTienda } from '@/lib/tienda';
 import { adicionalDelDia, getCostosAdicionales, type CostoAdicional } from '@/lib/costosMeli';
 import { desdeAR, hastaAR } from '@/lib/periodo';
+import { margenConCosto } from '@/lib/margenConCosto';
 
 export const maxDuration = 30;
 
@@ -90,7 +91,8 @@ function resumen(ventas: VentaTienda[], ads: { fecha: string; meta: number; goog
   const tiktok = enRango.reduce((s, a) => s + a.tiktok, 0);
   const ind = indicadores(t, pauta, machado, adicionales);
   const resultado = ind.ganancia - aparte.reduce((s, c) => s + c.total, 0);
-  return { total: { ...t, ...ind, otros, aparte, resultado, meta, google: googleAds, tiktok, sinCosto: vs.reduce((s, v) => s + v.sin_costo, 0), sinComision: vs.filter((v) => v.sin_comision).length }, dias, ventas: vs };
+  return { total: { ...t, ...ind, otros, aparte, resultado, meta, google: googleAds, tiktok, sinCosto: vs.reduce((s, v) => s + v.sin_costo, 0),
+    conCosto: margenConCosto(vs.map((v) => ({ venta: v.venta, neto: v.neto, sinCosto: v.sin_costo > 0 })), t.venta, t.neto, ind.ganancia), sinComision: vs.filter((v) => v.sin_comision).length }, dias, ventas: vs };
 }
 
 async function obtener(req: Request) {

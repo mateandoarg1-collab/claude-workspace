@@ -2,6 +2,7 @@ import { getRentabilidadMeli, type FilaRentaMeli } from '@/lib/sheets';
 import { fetchThumbnails } from '@/lib/ml';
 import { adicionalDelDia, getCostosAdicionales, type CostoAdicional } from '@/lib/costosMeli';
 import { desdeAR, hastaAR } from '@/lib/periodo';
+import { margenConCosto } from '@/lib/margenConCosto';
 
 export const maxDuration = 30;
 
@@ -93,6 +94,7 @@ function resumen(ordenes: FilaRentaMeli[], ads: { fecha: string; gasto: number; 
       gananciaFinal: ganancia,
       ...ratios(t.venta, ganancia, pauta, atribuidas, organicas),
       sinCosto: os.reduce((s, o) => s + o.sin_costo, 0),
+      conCosto: margenConCosto(os.map((o) => ({ venta: o.venta, neto: o.neto, sinCosto: o.sin_costo > 0 })), t.venta, t.neto, ganancia),
       flexEstimados: os.filter((o) => o.flex_estimado).length,
     },
     dias,

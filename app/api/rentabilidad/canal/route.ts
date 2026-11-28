@@ -3,6 +3,7 @@ import { conCache } from '@/lib/cache';
 import { getAuth } from '@/lib/sheets';
 import { RECARGO } from '@/lib/anuncios';
 import { CORTE_CAJA } from '@/lib/localCajaPeriodo';
+import { margenConCosto } from '@/lib/margenConCosto';
 
 export const dynamic = 'force-dynamic';
 
@@ -184,7 +185,9 @@ async function obtener(req: Request) {
     const r = canal === 'local' ? await local(desde, hasta, new URL(req.url).origin) : await mayorista(desde, hasta);
     const ganancia = r.lineas.reduce((s, l) => s + l.monto, 0);
     const ventaNeta = r.lineas[0].monto;
-    return Response.json({ canal, desde, hasta, ...r, ganancia, margen: ventaNeta ? ganancia / ventaNeta : null, pedidos: r.ordenes.length,
+    const netoOrdenes = r.ordenes.reduce((s, o) => s + o.ganancia, 0);
+    const margenCC = margenConCosto(r.ordenes.map((o) => ({ venta: o.venta, neto: o.ganancia, sinCosto: o.sinCosto })), ventaNeta, netoOrdenes, ganancia);
+    return Response.json({ canal, desde, hasta, ...r, ganancia, margen: ventaNeta ? ganancia / ventaNeta : null, conCosto: margenCC, pedidos: r.ordenes.length,
       sinCosto: r.ordenes.filter((o) => o.sinCosto).length, ordenes: r.ordenes.sort((a, b) => b.fecha.localeCompare(a.fecha)) });
   } catch (e) {
     return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });

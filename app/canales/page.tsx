@@ -74,7 +74,7 @@ export default function Canales() {
     esRango(periodo) ? `/api/canales/empretienda?periodo=${periodo}` : '/api/canales/empretienda?periodo=mes');
   // Profit de cada canal = la ganancia de su pestaña de Rentabilidad (variable, después de pauta), para el mismo período.
   const rq = `desde=${desdeAR(periodo)}&hasta=${hastaAR(periodo)}`;
-  type Gan = { ganancia: number; margen: number | null; sinCosto?: number };
+  type Gan = { ganancia: number; margen: number | null; sinCosto?: number; conCosto?: { margen: number | null; venta: number; excluidas: number } };
   const rTienda = useApi<{ total: Gan }>(`/api/tienda/rentabilidad?canal=online&${rq}`);
   const rMeli = useApi<{ total: Gan }>(`/api/ml/rentabilidad?${rq}`);
   const rLocal = useApi<Gan>(`/api/rentabilidad/canal?canal=local&${rq}`);
@@ -275,13 +275,12 @@ export default function Canales() {
                       if (!g) return <span className="text-slate-600" title="Sin cálculo de rentabilidad">—</span>;
                       if (g.err) return <span className="text-xs text-red-400" title={g.err}>error</span>;
                       if (!g.data) return <span className="text-slate-500">…</span>;
+                      const m = g.data.conCosto ? g.data.conCosto.margen : g.data.margen;
+                      const fuera = g.data.conCosto?.excluidas ?? 0;
                       return (
                         <>
-                          <span className={g.data.ganancia < 0 ? 'text-rose-400' : 'text-emerald-300'}>{fmt(g.data.ganancia)}</span>
-                          <div className="text-[11px] text-slate-500">
-                            {g.data.margen != null ? `${Math.round(g.data.margen * 100)}%` : ''}
-                            {g.data.sinCosto ? <span className="text-amber-400" title="Ventas con productos sin costo: el profit sale inflado"> · {g.data.sinCosto} sin costo</span> : null}
-                          </div>
+                          <span className={m != null && m < 0 ? 'text-rose-400' : 'text-emerald-300'}>{m == null ? '—' : `${Math.round(m * 100)}%`}</span>
+                          {fuera > 0 && <div className="text-[11px] text-amber-400" title="Ventas con productos sin costo: no entran en el %">{fuera} sin costo, fuera</div>}
                         </>
                       );
                     })()}
@@ -298,8 +297,14 @@ export default function Canales() {
                 <td className="text-right tabular-nums pl-4">{totalVentas}</td>
                 <td className="text-right tabular-nums pl-4">
                   {Object.values(profit).every((g) => g?.data) ? (() => {
-                    const t = Object.values(profit).reduce((a, g) => a + (g?.data?.ganancia ?? 0), 0);
-                    return <span className={t < 0 ? 'text-rose-400' : 'text-emerald-300'} title="Tienda + Meli + Local + Mayorista (Shopify sin cálculo)">{fmt(t)}</span>;
+                    // % total = suma de lo que gana cada canal sobre sus ventas con costo ÷ esas ventas.
+                    let gan = 0, ven = 0;
+                    for (const g of Object.values(profit)) {
+                      const cc = g?.data?.conCosto;
+                      if (cc?.margen != null) { gan += cc.margen * cc.venta; ven += cc.venta; }
+                    }
+                    const t = ven ? gan / ven : null;
+                    return <span className={t != null && t < 0 ? 'text-rose-400' : 'text-emerald-300'} title="Tienda + Meli + Local + Mayorista, sin las ventas sin costo (Shopify sin cálculo)">{t == null ? '—' : `${Math.round(t * 100)}%`}</span>;
                   })() : <span className="text-slate-500 font-normal">…</span>}
                 </td>
                 <td className="hidden sm:table-cell"></td>
