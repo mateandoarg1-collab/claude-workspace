@@ -231,6 +231,8 @@
   .swatch.blanco { background: #f0f0f0; border: 1.5px solid #bbb; }
   .swatch.rose   { background: #e8a0a8; border: 1.5px solid #d4737e; }
   .swatch.beige  { background: #d4c5a9; border: 1.5px solid #b8a882; }
+  .swatch.marron { background: #5b3a29; border: 1.5px solid #3e2619; }
+  .swatch.lila   { background: #c7a6dc; border: 1.5px solid #a37fbd; }
 
   .variant-label { font-family: var(--mono); font-size: 11px; color: var(--text); display: flex; flex-direction: column; gap: 1px; }
   .variant-label .vname { font-weight: 700; font-size: 11px; }
@@ -891,6 +893,19 @@ const PRODUCT_GROUPS = [
     ]
   },
 ];
+
+// Colores nuevos (dic-2026): Marrón Chocolate y Lila en todos los productos que tienen colores (la Lunchera es "Unidad").
+const COLORES_NUEVOS = [
+  { suf: 'marron', label: 'Marrón Chocolate', color: 'marron' },
+  { suf: 'lila',   label: 'Lila',             color: 'lila' },
+];
+PRODUCT_GROUPS.forEach(g => {
+  if (g.variants.some(v => v.label === 'Unidad')) return;
+  const pref = g.variants[0].id.replace(/_[^_]+$/, '');
+  COLORES_NUEVOS.forEach(c => {
+    if (!g.variants.some(v => v.color === c.color)) g.variants.push({ id: `${pref}_${c.suf}`, label: c.label, color: c.color, default: 0 });
+  });
+});
 
 const SKU_MAP = {};
 PRODUCT_GROUPS.forEach(g => {
