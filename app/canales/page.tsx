@@ -51,7 +51,11 @@ export default function Canales() {
   const [rDesde, setRDesde] = useState(`${hoy.slice(0, 8)}01`);
   const [rHasta, setRHasta] = useState(hoy);
   const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-  const titulo = esRango(periodo) ? `Del ${ddmm(desdeAR(periodo))} al ${ddmm(hastaAR(periodo))}` : PERIODOS.find((p) => p.id === periodo)?.titulo;
+  // Mes anterior (Juampi, 1-dic-2026): atajo a un rango del 1 al último día del mes pasado (todas las fuentes ya aceptan rangos).
+  const mesAnt = (() => { const d = new Date(`${hoy.slice(0, 8)}01T12:00:00Z`); d.setUTCDate(0); const fin = d.toISOString().slice(0, 10); return `${fin.slice(0, 8)}01_${fin}` as Periodo; })();
+  const nombreMesAnt = new Date(`${mesAnt.slice(0, 10)}T12:00:00Z`).toLocaleDateString('es-AR', { month: 'long', timeZone: 'UTC' });
+  const titulo = periodo === mesAnt ? `${nombreMesAnt[0].toUpperCase()}${nombreMesAnt.slice(1)} (mes anterior)`
+    : esRango(periodo) ? `Del ${ddmm(desdeAR(periodo))} al ${ddmm(hastaAR(periodo))}` : PERIODOS.find((p) => p.id === periodo)?.titulo;
   const [grafico, setGrafico] = useState<CanalId | null>(null);
   const [sinIva, setSinIva] = useState(true); // CMV y margen sobre ventas netas de IVA, como el estado de resultados
   const ml = useApi<Venta & { ads: number | null; cmv?: number | null; sinCosto?: number }>(`/api/ml/periodo?periodo=${periodo}`);
@@ -220,6 +224,12 @@ export default function Canales() {
                   {p.label}
                 </button>
               ))}
+              <button
+                onClick={() => { setPeriodo(mesAnt); setRDesde(mesAnt.slice(0, 10)); setRHasta(mesAnt.slice(11)); }}
+                className={`px-3 py-1.5 text-sm rounded-md transition-colors ${periodo === mesAnt ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-slate-100'}`}
+              >
+                Mes anterior
+              </button>
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 -mt-2 mb-4 text-sm">
@@ -231,7 +241,7 @@ export default function Canales() {
               onChange={(e) => setRHasta(e.target.value)} />
             <button disabled={!rDesde || !rHasta || rDesde > rHasta}
               onClick={() => setPeriodo(`${rDesde}_${rHasta}`)}
-              className={`px-3 py-1.5 rounded-md transition-colors disabled:opacity-40 ${esRango(periodo) ? 'bg-emerald-600 text-white' : 'border border-slate-800 text-slate-300 hover:text-white'}`}>
+              className={`px-3 py-1.5 rounded-md transition-colors disabled:opacity-40 ${esRango(periodo) && periodo !== mesAnt ? 'bg-emerald-600 text-white' : 'border border-slate-800 text-slate-300 hover:text-white'}`}>
               Ver rango
             </button>
           </div>
