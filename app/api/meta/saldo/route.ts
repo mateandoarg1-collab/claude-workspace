@@ -6,14 +6,16 @@ export const dynamic = 'force-dynamic';
 // de $300.000"). Hoy la única prepaga es MATEANDO 3 MP (act_1708459947053179); las demás se pagan con tarjeta y no tienen
 // saldo que se acabe. Saldo disponible = tope de gasto − gastado (Meta lo da en centavos), que es lo mismo que muestra
 // "Saldo disponible ($…)" en funding_source_details. Mismas cuentas y tokens que /api/meta.
-type Cuenta = { id: string; nombre: string; saldo: number };
+type Cuenta = { id: string; nombre: string; saldo: number; gastoDia: number; horas: number | null };
 
 async function cuentasDe(token: string | undefined, lista: string | undefined): Promise<Cuenta[]> {
   const ids = (lista ?? '').split(',').map((c) => c.trim()).filter(Boolean);
   if (!token || !ids.length) return [];
   const out = await Promise.all(ids.map(async (id) => {
-    const r = await fetch(`https://graph.facebook.com/v21.0/${id}?fields=name,is_prepay_account,spend_cap,amount_spent,funding_source_details&access_token=${token}`, { cache: 'no-store' });
-    const j = await r.json();
+    const [j, ins] = await Promise.all([
+      fetch(`https://graph.facebook.com/v21.0/${id}?fields=name,is_prepay_account,spend_cap,amount_spent,funding_source_details&access_token=${token}`, { cache: 'no-store' }).then((r) => r.json()),
+      fetch(`https://graph.facebook.com/v21.0/${id}/insights?fields=spend&date_preset=last_7d&access_token=${token}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
+    ]);
     if (j.error) throw new Error(`Meta (${id}): ${j.error.message}`);
     if (!j.is_prepay_account) return null;
     const tope = Number(j.spend_cap) || 0, gastado = Number(j.amount_spent) || 0;
@@ -22,7 +24,12 @@ async function cuentasDe(token: string | undefined, lista: string | undefined): 
       const m = String(j.funding_source_details?.display_string ?? '').match(/\$\s?([\d.]+(?:,\d+)?)/);
       saldo = m ? Number(m[1].replace(/\./g, '').replace(',', '.')) : NaN;
     }
-    return Number.isFinite(saldo) ? { id, nombre: String(j.name ?? id).trim(), saldo: Math.round(saldo) } : null;
+    // Gasto diario promedio de los últimos 7 días: para avisar también cuando el saldo no llega a 1 día de pauta
+    // (2-dic-2026: con $1,1 M por día, $300.000 alcanzaban para ~6 horas).
+    const gastoDia = Number(ins?.data?.[0]?.spend ?? 0) / 7;
+    return Number.isFinite(saldo)
+      ? { id, nombre: String(j.name ?? id).trim(), saldo: Math.round(saldo), gastoDia: Math.round(gastoDia), horas: gastoDia ? Math.round((saldo / gastoDia) * 24) : null }
+      : null;
   }));
   return out.filter((c): c is Cuenta => !!c);
 }
@@ -40,4 +47,4 @@ export const GET = conCache(async () => {
   } catch (e) {
     return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
   }
-}, 600);
+}, 120);

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import AvisoSaldoMeta from './AvisoSaldoMeta';
 import PreguntasBadge from './PreguntasBadge';
 import Wordmark from './Wordmark';
 
@@ -77,6 +78,7 @@ export default function AppHeader({
     activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [path]);
   return (
+    <>
     <header className="sticky top-0 z-20 border-b border-slate-800 bg-slate-950/85 backdrop-blur-md">
       <div className={`${WIDTHS[width]} mx-auto px-4 sm:px-6 pt-3 sm:pt-4 pb-2 sm:pb-3 flex flex-col gap-2 sm:gap-3 ${width === "7xl" ? "lg:flex-row lg:items-center lg:justify-between" : ""}`}>
         <div className="min-w-0 flex items-center gap-3 sm:gap-4">
@@ -121,5 +123,8 @@ export default function AppHeader({
         </div>
       </div>
     </header>
+    {/* Aviso de saldo de Meta en todas las páginas (2-dic-2026), no solo en Canales */}
+    <div className={`${WIDTHS[width]} mx-auto px-4 sm:px-6 empty:hidden pt-3`}><AvisoSaldoMeta /></div>
+    </>
   );
 }
