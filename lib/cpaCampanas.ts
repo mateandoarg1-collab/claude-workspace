@@ -167,3 +167,45 @@ export async function campanasActivas(cuenta: string): Promise<CampanaActiva[]> 
     };
   }).sort((a, b) => b.gasto - a.gasto);
 }
+
+// Anuncios activos de UNA campaña con su miniatura (video o placa), link para verlo y métricas del rango elegido
+// (pedido de Juampi, 3-dic-2026, en /anuncios/campanas). Gasto con recargo; ROAS = valor de compras / gasto; CTR = clics en el enlace / impresiones.
+export type AnuncioActivo = {
+  id: string; nombre: string; conjunto: string; miniatura: string | null; esVideo: boolean; link: string | null;
+  gasto: number; compras: number; valor: number; roas: number | null; cpa: number | null; impresiones: number; clics: number; ctr: number | null;
+};
+
+export async function anunciosDeCampana(cuenta: string, campana: string, desde: string, hasta: string): Promise<AnuncioActivo[]> {
+  const token = tokenPara(cuenta)!;
+  const recargo = RECARGO[cuenta] ?? 1;
+  const estado = encodeURIComponent(JSON.stringify(['ACTIVE']));
+  type Ad = {
+    id: string; name: string; preview_shareable_link?: string; adset?: { name: string };
+    creative?: { thumbnail_url?: string; image_url?: string; video_id?: string; object_type?: string; instagram_permalink_url?: string; asset_feed_spec?: { videos?: unknown[] } };
+  };
+  const campos = encodeURIComponent('name,preview_shareable_link,adset{name},creative.thumbnail_width(320).thumbnail_height(320){thumbnail_url,image_url,video_id,object_type,instagram_permalink_url,asset_feed_spec{videos}}');
+  const rango = encodeURIComponent(JSON.stringify({ since: desde, until: hasta }));
+  type Ins = { ad_id: string; spend: string; impressions: string; inline_link_clicks?: string; actions?: Array<{ action_type: string; value: string }>; action_values?: Array<{ action_type: string; value: string }> };
+  const [ads, ins] = await Promise.all([
+    todas<Ad>(`${campana}/ads?effective_status=${estado}&fields=${campos}&limit=100`, token),
+    todas<Ins>(`${campana}/insights?level=ad&time_range=${rango}&limit=500&fields=ad_id,spend,impressions,inline_link_clicks,actions,action_values`, token),
+  ]);
+  const porAd = new Map(ins.map((i) => [i.ad_id, i]));
+  return ads.map((a) => {
+    const i = porAd.get(a.id);
+    const c = a.creative ?? {};
+    const gasto = Number(i?.spend ?? 0) * recargo;
+    const v = compras(i?.actions);
+    const valor = compras(i?.action_values);
+    const impresiones = Number(i?.impressions ?? 0);
+    const clics = Number(i?.inline_link_clicks ?? 0);
+    return {
+      id: a.id, nombre: a.name, conjunto: a.adset?.name ?? '',
+      miniatura: c.thumbnail_url ?? c.image_url ?? null,
+      esVideo: c.object_type === 'VIDEO' || !!c.video_id || !!c.asset_feed_spec?.videos?.length,
+      link: c.instagram_permalink_url ?? a.preview_shareable_link ?? null,
+      gasto, compras: v, valor, roas: gasto > 0 ? valor / gasto : null, cpa: v > 0 ? gasto / v : null,
+      impresiones, clics, ctr: impresiones > 0 ? clics / impresiones : null,
+    };
+  });
+}

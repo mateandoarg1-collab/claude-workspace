@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import AppHeader from '../../components/AppHeader';
 import Pestanas from '../Pestanas';
+import CalendarioRango from '../../components/CalendarioRango';
 
 // Campañas activas de Meta con CPA máximo por campaña (ver lib/cpaCampanas.ts): pasadas 48 h de gasto,
 // el anuncio que no convierte por debajo del CPA máx de su campaña se apaga solo.
@@ -13,11 +14,83 @@ type Campana = {
   cpaMax: number | null; seApagarian: Dec[]; enEspera: Dec[]; anunciosActivos: number;
 };
 type Cuenta = { id: string; nombre: string };
+type Anuncio = {
+  id: string; nombre: string; conjunto: string; miniatura: string | null; esVideo: boolean; link: string | null;
+  gasto: number; compras: number; valor: number; roas: number | null; cpa: number | null; impresiones: number; clics: number; ctr: number | null;
+};
+type Orden = 'compras' | 'roas' | 'ctr' | 'gasto' | 'cpa';
+type Vista = { desde: string; hasta: string; orden: Orden };
+
+const diaAR = (menos = 0) => new Date(Date.now() - 3 * 3600e3 - menos * 864e5).toISOString().slice(0, 10);
+const mesPasado = () => { const d = new Date(`${diaAR().slice(0, 8)}01T12:00:00Z`); d.setUTCDate(0); const fin = d.toISOString().slice(0, 10); return [`${fin.slice(0, 8)}01`, fin]; };
+const PERIODOS = [
+  { id: 'hoy', label: 'Hoy', rango: () => [diaAR(), diaAR()] },
+  { id: 'ayer', label: 'Ayer', rango: () => [diaAR(1), diaAR(1)] },
+  { id: '7d', label: 'Últimos 7 días', rango: () => [diaAR(6), diaAR()] },
+  { id: 'mes', label: 'Este mes', rango: () => [`${diaAR().slice(0, 8)}01`, diaAR()] },
+  { id: 'mesant', label: 'Mes pasado', rango: mesPasado },
+] as const;
+const ORDENES: { id: Orden; label: string }[] = [
+  { id: 'compras', label: 'Compras' }, { id: 'roas', label: 'ROAS' }, { id: 'ctr', label: 'CTR' }, { id: 'gasto', label: 'Gasto' }, { id: 'cpa', label: 'CPA (menor)' },
+];
+const pill = (on: boolean) => `px-3 py-1.5 text-sm rounded-md transition-colors ${on ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-slate-100'}`;
+
+function ordenar(l: Anuncio[], o: Orden) {
+  const n = (x: number | null, vacio: number) => (x === null ? vacio : x);
+  return [...l].sort((a, b) =>
+    o === 'compras' ? b.compras - a.compras || n(b.roas, -1) - n(a.roas, -1)
+    : o === 'roas' ? n(b.roas, -1) - n(a.roas, -1)
+    : o === 'ctr' ? n(b.ctr, -1) - n(a.ctr, -1)
+    : o === 'gasto' ? b.gasto - a.gasto
+    : n(a.cpa, Infinity) - n(b.cpa, Infinity) || b.gasto - a.gasto);
+}
+
+function Anuncios({ cuenta, campana, vista }: { cuenta: string; campana: string; vista: Vista }) {
+  const clave = `${cuenta}|${campana}|${vista.desde}|${vista.hasta}`;
+  const [res, setRes] = useState<{ clave: string; anuncios: Anuncio[]; error: string }>({ clave: '', anuncios: [], error: '' });
+  useEffect(() => {
+    fetch(`/api/anuncios/campanas/anuncios?cuenta=${cuenta}&campana=${campana}&desde=${vista.desde}&hasta=${vista.hasta}`).then((r) => r.json())
+      .then((j) => setRes({ clave, anuncios: j.anuncios ?? [], error: j.error ?? '' }))
+      .catch((e) => setRes({ clave, anuncios: [], error: String(e) }));
+  }, [clave, cuenta, campana, vista.desde, vista.hasta]);
+  if (res.clave !== clave) return <p className="text-xs text-slate-400 py-2">Cargando anuncios…</p>;
+  if (res.error) return <p className="text-xs text-rose-400 py-2">{res.error}</p>;
+  if (!res.anuncios.length) return <p className="text-xs text-slate-500 py-2">No hay anuncios activos.</p>;
+  const pct = (x: number | null) => (x === null ? '—' : `${(x * 100).toLocaleString('es-AR', { maximumFractionDigits: 2 })}%`);
+  const resaltar = (o: Orden) => (vista.orden === o ? 'text-emerald-300 font-semibold' : '');
+  return (
+    <ul className="divide-y divide-slate-800 border-t border-slate-800">
+      {ordenar(res.anuncios, vista.orden).map((a, i) => (
+        <li key={a.id} className="flex items-center gap-3 py-2">
+          <span className="w-5 text-center text-xs text-slate-500">{i + 1}</span>
+          <a href={a.link ?? undefined} target="_blank" rel="noreferrer" title="Ver el anuncio"
+            className="relative w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0 rounded-lg overflow-hidden bg-slate-950 border border-slate-800 hover:ring-2 hover:ring-emerald-500">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {a.miniatura && <img src={a.miniatura} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />}
+            <span className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1 text-[10px] text-white">{a.esVideo ? '▶ Video' : '🖼 Placa'}</span>
+          </a>
+          <div className="min-w-0 flex-1">
+            <a href={a.link ?? undefined} target="_blank" rel="noreferrer" className="text-sm break-words hover:text-emerald-300">{a.nombre}</a>
+            <p className="text-xs text-slate-500 truncate">{a.conjunto}</p>
+          </div>
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-x-3 text-right text-xs tabular-nums flex-shrink-0">
+            <div><p className="text-[10px] uppercase text-slate-500">Gasto</p><p className={resaltar('gasto')}>{$(a.gasto)}</p></div>
+            <div><p className="text-[10px] uppercase text-slate-500">Compras</p><p className={resaltar('compras')}>{a.compras}</p></div>
+            <div><p className="text-[10px] uppercase text-slate-500">ROAS</p><p className={resaltar('roas')}>{a.roas === null ? '—' : a.roas.toFixed(2)}</p></div>
+            <div className="hidden sm:block"><p className="text-[10px] uppercase text-slate-500">CTR</p><p className={resaltar('ctr')}>{pct(a.ctr)}</p></div>
+            <div className="hidden sm:block"><p className="text-[10px] uppercase text-slate-500">CPA</p><p className={resaltar('cpa')}>{a.cpa === null ? '—' : $(a.cpa)}</p></div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 const $ = (n: number) => `$${Math.round(n).toLocaleString('es-AR')}`;
 const sel = 'rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-slate-100';
 
-function Fila({ c, cuenta, alGuardar }: { c: Campana; cuenta: string; alGuardar: () => void }) {
+function Fila({ c, cuenta, alGuardar, vista }: { c: Campana; cuenta: string; alGuardar: () => void; vista: Vista }) {
+  const [verAds, setVerAds] = useState(false);
   const [valor, setValor] = useState(c.cpaMax ? String(c.cpaMax) : '');
   const [guardando, setGuardando] = useState(false);
 
@@ -82,6 +155,10 @@ function Fila({ c, cuenta, alGuardar }: { c: Campana; cuenta: string; alGuardar:
           <ul className="text-slate-500 space-y-0.5 mt-0.5">{c.enEspera.map((d) => <li key={d.id}>• {d.nombre} — {d.motivo}</li>)}</ul>
         </div>
       )}
+      <button onClick={() => setVerAds(!verAds)} className="text-sm text-emerald-300 hover:text-emerald-200">
+        {verAds ? '▴ Ocultar anuncios' : `▾ Ver anuncios (${c.anunciosActivos})`}
+      </button>
+      {verAds && <Anuncios cuenta={cuenta} campana={c.id} vista={vista} />}
     </div>
   );
 }
@@ -93,6 +170,11 @@ export default function CampanasPage() {
   const clave = `${cuenta}|${recarga}`;
   const [res, setRes] = useState<{ clave: string; campanas: Campana[]; error: string }>({ clave: '', campanas: [], error: '' });
   const [apagando, setApagando] = useState(false);
+  const [periodo, setPeriodo] = useState<string>('7d');
+  const [rango, setRango] = useState<[string, string]>([diaAR(6), diaAR()]);
+  const [orden, setOrden] = useState<Orden>('compras');
+  const [desde, hasta] = periodo === 'fechas' ? rango : PERIODOS.find((p) => p.id === periodo)!.rango();
+  const vista: Vista = { desde, hasta, orden };
   const cargando = !!cuenta && res.clave !== clave;
 
   useEffect(() => {
@@ -145,11 +227,27 @@ export default function CampanasPage() {
           Gasto con recargo, últimos 7 días con hoy. Con CPA máximo cargado, cada 30 min se apagan los anuncios activos de esa campaña que ya
           llevan 48 h gastando y tienen CPA mayor al máximo, o gastaron más que el máximo sin ventas. Quedan con la etiqueta “Apagado por CPA”.
         </p>
+        <div className="rounded-xl border border-slate-800 bg-slate-900 p-3 space-y-2">
+          <p className="text-xs text-slate-400">Anuncios (al tocar «Ver anuncios»): período y orden</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex flex-wrap rounded-lg border border-slate-800 p-0.5 bg-slate-950">
+              {PERIODOS.map((p) => <button key={p.id} className={pill(periodo === p.id)} onClick={() => setPeriodo(p.id)}>{p.label}</button>)}
+            </div>
+            <CalendarioRango desde={rango[0]} hasta={rango[1]} max={diaAR()} activo={periodo === 'fechas'}
+              onChange={(d, h) => { setRango([d, h]); setPeriodo('fechas'); }} />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-slate-400">Ordenar por</span>
+            <div className="inline-flex flex-wrap rounded-lg border border-slate-800 p-0.5 bg-slate-950">
+              {ORDENES.map((o) => <button key={o.id} className={pill(orden === o.id)} onClick={() => setOrden(o.id)}>{o.label}</button>)}
+            </div>
+          </div>
+        </div>
         {cargando && <p className="text-sm text-slate-400">Cargando campañas…</p>}
         {res.error && !cargando && <p className="text-sm text-rose-400">{res.error}</p>}
         {!cargando && !res.error && lista.length === 0 && <p className="text-sm text-slate-500">No hay campañas activas en esta cuenta.</p>}
         <div className="space-y-2">
-          {lista.map((c) => <Fila key={`${c.id}|${c.cpaMax}`} c={c} cuenta={cuenta} alGuardar={() => setRecarga((n) => n + 1)} />)}
+          {lista.map((c) => <Fila key={`${c.id}|${c.cpaMax}`} c={c} cuenta={cuenta} vista={vista} alGuardar={() => setRecarga((n) => n + 1)} />)}
         </div>
       </main>
     </div>
