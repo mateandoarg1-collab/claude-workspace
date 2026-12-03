@@ -73,12 +73,12 @@ function Anuncios({ cuenta, campana, vista }: { cuenta: string; campana: string;
             <a href={a.link ?? undefined} target="_blank" rel="noreferrer" className="text-sm break-words hover:text-emerald-300">{a.nombre}</a>
             <p className="text-xs text-slate-500 truncate">{a.conjunto}</p>
           </div>
-          <div className="grid grid-cols-3 sm:grid-cols-5 gap-x-3 text-right text-xs tabular-nums flex-shrink-0">
+          <div className="grid grid-flow-col auto-cols-max gap-x-3 text-right text-xs tabular-nums flex-shrink-0">
             <div><p className="text-[10px] uppercase text-slate-500">Gasto</p><p className={resaltar('gasto')}>{$(a.gasto)}</p></div>
             <div><p className="text-[10px] uppercase text-slate-500">Compras</p><p className={resaltar('compras')}>{a.compras}</p></div>
             <div><p className="text-[10px] uppercase text-slate-500">ROAS</p><p className={resaltar('roas')}>{a.roas === null ? '—' : a.roas.toFixed(2)}</p></div>
-            <div className="hidden sm:block"><p className="text-[10px] uppercase text-slate-500">CTR</p><p className={resaltar('ctr')}>{pct(a.ctr)}</p></div>
-            <div className="hidden sm:block"><p className="text-[10px] uppercase text-slate-500">CPA</p><p className={resaltar('cpa')}>{a.cpa === null ? '—' : $(a.cpa)}</p></div>
+            <div className={vista.orden === 'ctr' ? '' : 'hidden sm:block'}><p className="text-[10px] uppercase text-slate-500">CTR</p><p className={resaltar('ctr')}>{pct(a.ctr)}</p></div>
+            <div className={vista.orden === 'cpa' ? '' : 'hidden sm:block'}><p className="text-[10px] uppercase text-slate-500">CPA</p><p className={resaltar('cpa')}>{a.cpa === null ? '—' : $(a.cpa)}</p></div>
           </div>
         </li>
       ))}
