@@ -4,8 +4,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'MATEANDO',
     short_name: 'Mateando',
-    description: 'Panel de gestión MATEANDO — preguntas, ventas y más',
-    start_url: '/preguntas',
+    description: 'Panel de gestión MATEANDO — ventas por canal, preguntas y más',
+    start_url: '/canales',
     display: 'standalone',
     background_color: '#ffffff',
     theme_color: '#059669',
