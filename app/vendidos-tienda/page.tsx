@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import AppHeader from '../components/AppHeader';
+import CalendarioRango from '../components/CalendarioRango';
 
 // Productos vendidos en Empretienda (pedido de Nacho): como Métricas → productos de Empretienda, con miniatura,
 // ordenados por compras o por volumen, con Hoy / Ayer / 7 días / Mes / fechas a elección.
@@ -19,7 +20,7 @@ const PERIODOS = [
   { id: 'ayer', label: 'Ayer', rango: () => [hoyAR(1), hoyAR(1)] },
   { id: 'semana', label: '7 días', rango: () => [hoyAR(6), hoyAR()] },
   { id: 'mes', label: 'Mes', rango: () => [`${hoyAR().slice(0, 8)}01`, hoyAR()] },
-  { id: 'fechas', label: 'Elegir fechas', rango: () => [] as string[] },
+  { id: 'fechas', label: '', rango: () => [] as string[] },
 ] as const;
 const CANALES = [
   { id: 'todos', label: 'Todo' },
@@ -62,17 +63,11 @@ export default function VendidosTienda() {
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <AppHeader title="Vendidos Empretienda" subtitle="Productos vendidos en la tienda" width="5xl" />
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-4">
-        <div className="flex flex-wrap gap-2">
-          {PERIODOS.map((p) => <button key={p.id} className={pill(periodo === p.id)} onClick={() => setPeriodo(p.id)}>{p.label}</button>)}
+        <div className="flex flex-wrap items-center gap-2">
+          {PERIODOS.filter((p) => p.id !== 'fechas').map((p) => <button key={p.id} className={pill(periodo === p.id)} onClick={() => setPeriodo(p.id)}>{p.label}</button>)}
+          <CalendarioRango desde={desdeP} hasta={hastaP} max={hoyAR()} activo={periodo === 'fechas'}
+            onChange={(d, h) => { setDesdeP(d); setHastaP(h); setPeriodo('fechas'); }} />
         </div>
-        {periodo === 'fechas' && (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-slate-400">Desde</span>
-            <input type="date" className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2" value={desdeP} max={hastaP} onChange={(e) => setDesdeP(e.target.value)} />
-            <span className="text-slate-400">hasta</span>
-            <input type="date" className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2" value={hastaP} min={desdeP} max={hoyAR()} onChange={(e) => setHastaP(e.target.value)} />
-          </div>
-        )}
         <div className="flex flex-wrap items-center gap-2">
           {CANALES.map((c) => <button key={c.id} className={pill(canal === c.id)} onClick={() => setCanal(c.id)}>{c.label}</button>)}
         </div>

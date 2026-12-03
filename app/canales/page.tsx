@@ -7,6 +7,7 @@ import CanalMarca, { type CanalId } from '../components/CanalMarca';
 import CanalDailyChart from '../components/CanalDailyChart';
 import HistoricoMensual from '../components/HistoricoMensual';
 import { EmpretiendaManual, fetchEmpretiendaManual } from '@/lib/manual';
+import CalendarioRango from '../components/CalendarioRango';
 import { desdeAR, esRango, hastaAR, type Periodo } from '@/lib/periodo';
 
 const fmt = (n: number) => '$' + n.toLocaleString('es-AR', { maximumFractionDigits: 0 });
@@ -55,7 +56,7 @@ export default function Canales() {
   const mesAnt = (() => { const d = new Date(`${hoy.slice(0, 8)}01T12:00:00Z`); d.setUTCDate(0); const fin = d.toISOString().slice(0, 10); return `${fin.slice(0, 8)}01_${fin}` as Periodo; })();
   const nombreMesAnt = new Date(`${mesAnt.slice(0, 10)}T12:00:00Z`).toLocaleDateString('es-AR', { month: 'long', timeZone: 'UTC' });
   const titulo = periodo === mesAnt ? `${nombreMesAnt[0].toUpperCase()}${nombreMesAnt.slice(1)} (mes anterior)`
-    : esRango(periodo) ? `Del ${ddmm(desdeAR(periodo))} al ${ddmm(hastaAR(periodo))}` : PERIODOS.find((p) => p.id === periodo)?.titulo;
+    : esRango(periodo) ? (desdeAR(periodo) === hastaAR(periodo) ? `El ${ddmm(desdeAR(periodo))}` : `Del ${ddmm(desdeAR(periodo))} al ${ddmm(hastaAR(periodo))}`) : PERIODOS.find((p) => p.id === periodo)?.titulo;
   const [grafico, setGrafico] = useState<CanalId | null>(null);
   const [sinIva, setSinIva] = useState(true); // CMV y margen sobre ventas netas de IVA, como el estado de resultados
   const ml = useApi<Venta & { ads: number | null; cmv?: number | null; sinCosto?: number }>(`/api/ml/periodo?periodo=${periodo}`);
@@ -231,19 +232,8 @@ export default function Canales() {
                 Mes anterior
               </button>
             </div>
-          </div>
-          <div className="flex flex-wrap items-center justify-end gap-2 -mt-2 mb-4 text-sm">
-            <span className="text-slate-400">De</span>
-            <input type="date" className="rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-slate-100" value={rDesde} min="2026-01-01" max={rHasta}
-              onChange={(e) => setRDesde(e.target.value)} />
-            <span className="text-slate-400">a</span>
-            <input type="date" className="rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-slate-100" value={rHasta} min={rDesde} max={hoy}
-              onChange={(e) => setRHasta(e.target.value)} />
-            <button disabled={!rDesde || !rHasta || rDesde > rHasta}
-              onClick={() => setPeriodo(`${rDesde}_${rHasta}`)}
-              className={`px-3 py-1.5 rounded-md transition-colors disabled:opacity-40 ${esRango(periodo) && periodo !== mesAnt ? 'bg-emerald-600 text-white' : 'border border-slate-800 text-slate-300 hover:text-white'}`}>
-              Ver rango
-            </button>
+            <CalendarioRango desde={rDesde} hasta={rHasta} max={hoy} activo={esRango(periodo) && periodo !== mesAnt}
+              onChange={(d, h) => { setRDesde(d); setRHasta(h); setPeriodo(`${d}_${h}`); }} />
           </div>
           <table className={`w-full text-sm ${cargando ? 'opacity-60' : ''}`}>
             <thead className="text-left text-xs uppercase text-slate-400">
