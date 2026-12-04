@@ -142,7 +142,12 @@ async function mayorista(desde: string, hasta: string) {
         ps.push(actual);
       }
       if (!actual) continue;
-      if (!a && !actual.vendedor && r[1] && !r[3]) actual.vendedor = String(r[1]).trim();
+      // Clientes cargados debajo de otro pedido sin fecha propia (Juampi, 4-dic: Cerebroda + EXPRESO RUTA 12 + GENARO AVERSA):
+      // una fila con nombre en B y monto total en M es un pedido nuevo, con la fecha del de arriba.
+      if (!a && r[1] && plata(r[12]) > 0 && actual.total > 0) {
+        actual = { nro: '', fecha: actual.fecha, cliente: String(r[1]).trim(), vendedor: '', total: 0, iva: 0, costo: 0, sinCosto: [] };
+        ps.push(actual);
+      } else if (!a && !actual.vendedor && r[1]) actual.vendedor = String(r[1]).trim();
       const q = Number(String(r[2] ?? '').replace(/\D/g, '')) || 0, nombre = String(r[3] ?? '').trim();
       if (q && nombre) {
         const c = costo(nombre, actual.fecha);
