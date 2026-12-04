@@ -175,7 +175,7 @@ export default function CostosFijos() {
           <ul className="divide-y divide-slate-800 text-sm">
             {f?.otros.map((o) => (
               <li key={`${o.nombre}|${o.mensual}`} className={`flex justify-between gap-3 py-2 ${o.enSueldos ? 'text-slate-500 line-through' : ''}`}>
-                <span>{o.nombre} <span className="text-slate-500">· {o.canal}{o.parcial ? ` · parte del mes (${$(o.mensual)}/mes)` : ''}{o.enSueldos ? ' · ya está en sueldos' : ''}</span></span>
+                <span>{o.nombre} <span className="text-slate-500">{o.parcial ? `· parte del mes (${$(o.mensual)}/mes)` : ''}{o.enSueldos ? ' · ya está en sueldos' : ''}</span></span>
                 <span className="tabular-nums flex-shrink-0">{$(o.monto)}</span>
               </li>
             ))}

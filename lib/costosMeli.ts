@@ -22,6 +22,9 @@ const INICIALES: CostoAdicional[] = [
 ];
 const TAB_ADICIONALES = 'costos_adicionales';
 
+// Si la fecha se cargó a mano en la planilla, viene como número de serie de Sheets (días desde 30-dic-1899).
+const fechaCelda = (v: unknown) => typeof v === 'number' ? new Date(Date.UTC(1899, 11, 30) + v * 864e5).toISOString().slice(0, 10) : String(v ?? '').trim();
+
 export async function getCostosAdicionales(): Promise<CostoAdicional[]> {
   const res = await sheets()
     .spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: `'${TAB_ADICIONALES}'!A2:G`, valueRenderOption: 'UNFORMATTED_VALUE' })
@@ -34,8 +37,8 @@ export async function getCostosAdicionales(): Promise<CostoAdicional[]> {
       tipo: r[1] === 'variable' ? 'variable' : 'fijo',
       monto: Number(r[2]) || 0,
       base: (['venta', 'venta_con_iva_menos_ads', 'pedido'].includes(String(r[3])) ? r[3] : '') as BaseVariable | '',
-      desde: String(r[4] ?? ''),
-      hasta: String(r[5] ?? ''),
+      desde: fechaCelda(r[4]),
+      hasta: fechaCelda(r[5]),
       // Los que se cargaron antes de que hubiera canal son de Mercado Libre.
       canal: (['tienda', 'local', 'general'].includes(String(r[6])) ? r[6] : 'meli') as Canal,
     }));
