@@ -22,6 +22,7 @@ const NAV: Array<Item & { sub?: Item[] }> = [
       { href: '/internacional', label: 'Internacional' },
     ],
   },
+  { href: '/costos-fijos', label: 'Costos fijos' },
   {
     href: '/full',
     label: 'China',
