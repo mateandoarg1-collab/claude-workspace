@@ -108,11 +108,16 @@ export async function costosFijosDelMes(mes: string) {
     .sort((a, b) => b.monto - a.monto);
 
   const totalSueldos = sueldos?.grupos.reduce((s, g) => s + g.total, 0) ?? 0;
-  const totalOtros = otros.filter((o) => !o.enSueldos).reduce((s, o) => s + o.monto, 0);
+  // Alquileres (Juampi, 4-dic): alquiler, expensas, servicios, ABL y AySA de local, depósitos y depto, juntos.
+  const esAlquiler = (n: string) => /alquiler|expensas|servicios|\babl\b|aysa/i.test(n);
+  const alquileres = otros.filter((o) => !o.enSueldos && esAlquiler(o.nombre));
+  const resto = otros.filter((o) => o.enSueldos || !esAlquiler(o.nombre));
+  const totalAlquileres = alquileres.reduce((s, o) => s + o.monto, 0);
+  const totalOtros = resto.filter((o) => !o.enSueldos).reduce((s, o) => s + o.monto, 0);
   return {
     mes,
     sueldos: sueldos && { ...sueldos, mes: fuente!.mes, estimado: !exacta, link: `https://docs.google.com/spreadsheets/d/${fuente!.id}` },
-    otros, totalSueldos, totalOtros, total: totalSueldos + totalOtros,
+    alquileres, otros: resto, totalSueldos, totalAlquileres, totalOtros, total: totalSueldos + totalAlquileres + totalOtros,
     planillas: planillas.map((p) => p.mes),
   };
 }

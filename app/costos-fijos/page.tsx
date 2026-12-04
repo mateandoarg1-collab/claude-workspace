@@ -9,7 +9,7 @@ import AppHeader from '../components/AppHeader';
 type Grupo = { grupo: string; personas: number; total: number };
 type Otro = { nombre: string; canal: string; mensual: number; monto: number; parcial: boolean; enSueldos: boolean };
 type Fijos = {
-  mes: string; total: number; totalSueldos: number; totalOtros: number; otros: Otro[]; planillas: string[]; error?: string;
+  mes: string; total: number; totalSueldos: number; totalAlquileres: number; totalOtros: number; alquileres: Otro[]; otros: Otro[]; planillas: string[]; error?: string;
   sueldos: { titulo: string; grupos: Grupo[]; diferencial: number; mes: string; estimado: boolean; link: string } | null;
 };
 // eslint-friendly: respuesta de las APIs de rentabilidad (tienda/meli traen total; local/mayorista, ganancia y margen)
@@ -113,6 +113,11 @@ export default function CostosFijos() {
               <span className="text-right tabular-nums text-amber-300">{f ? `−${$(f.totalSueldos)}` : '…'}</span>
             </div>
             <div className="grid grid-cols-[7.5rem_1fr_auto] sm:grid-cols-[9rem_1fr_9rem] items-center gap-3 text-sm">
+              <span className="text-slate-300">Alquileres</span>
+              <Barra valor={f?.totalAlquileres ?? 0} max={max} color="bg-amber-500/80" />
+              <span className="text-right tabular-nums text-amber-300">{f ? `−${$(f.totalAlquileres)}` : '…'}</span>
+            </div>
+            <div className="grid grid-cols-[7.5rem_1fr_auto] sm:grid-cols-[9rem_1fr_9rem] items-center gap-3 text-sm">
               <span className="text-slate-300">Otros fijos</span>
               <Barra valor={f?.totalOtros ?? 0} max={max} color="bg-amber-500/80" />
               <span className="text-right tabular-nums text-amber-300">{f ? `−${$(f.totalOtros)}` : '…'}</span>
@@ -165,6 +170,22 @@ export default function CostosFijos() {
               </button>
             </div>
           )}
+        </section>
+
+        <section className={`${caja} p-4 sm:p-6`}>
+          <div className="flex items-baseline justify-between gap-3 mb-3">
+            <h3 className="font-semibold">Alquileres</h3>
+            <span className="tabular-nums font-semibold">{f ? $(f.totalAlquileres) : '…'}</span>
+          </div>
+          <ul className="divide-y divide-slate-800 text-sm">
+            {f?.alquileres.map((o) => (
+              <li key={`${o.nombre}|${o.mensual}`} className="flex justify-between gap-3 py-2">
+                <span>{o.nombre} <span className="text-slate-500">{o.parcial ? `· parte del mes (${$(o.mensual)}/mes)` : ''}</span></span>
+                <span className="tabular-nums flex-shrink-0">{$(o.monto)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-slate-500 mt-2">Alquiler, expensas, servicios, ABL y AySA del local, los depósitos y el depto.</p>
         </section>
 
         <section className={`${caja} p-4 sm:p-6`}>
