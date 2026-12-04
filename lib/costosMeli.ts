@@ -37,7 +37,7 @@ export async function getCostosAdicionales(): Promise<CostoAdicional[]> {
       desde: String(r[4] ?? ''),
       hasta: String(r[5] ?? ''),
       // Los que se cargaron antes de que hubiera canal son de Mercado Libre.
-      canal: (['tienda', 'local'].includes(String(r[6])) ? r[6] : 'meli') as Canal,
+      canal: (['tienda', 'local', 'general'].includes(String(r[6])) ? r[6] : 'meli') as Canal,
     }));
 }
 

@@ -1,8 +1,9 @@
 // Costos adicionales (fuera de la venta) de Mercado Libre, la tienda online y el local: tipos y cuentas que usan tanto
 // el servidor como la página.
 export type BaseVariable = 'venta' | 'venta_con_iva_menos_ads' | 'pedido';
-export type Canal = 'meli' | 'tienda' | 'local';
-export const CANALES: Record<Canal, string> = { meli: 'Mercado Libre', tienda: 'Tienda online', local: 'Local' };
+// general = de toda la empresa (depósitos, depto): solo restan en /costos-fijos, no en ningún canal.
+export type Canal = 'meli' | 'tienda' | 'local' | 'general';
+export const CANALES: Record<Canal, string> = { meli: 'Mercado Libre', tienda: 'Tienda online', local: 'Local', general: 'General (toda la empresa)' };
 export type CostoAdicional = {
   nombre: string; tipo: 'fijo' | 'variable'; monto: number; base: BaseVariable | ''; desde: string; hasta: string; canal: Canal;
 };

@@ -109,7 +109,7 @@ async function obtener(req: Request) {
     const [desdeAnt, hastaAnt] = [iniAnt.toISOString().slice(0, 10), finAnt.toISOString().slice(0, 10)];
 
     const [{ actualizado, ventas: todas, ads, fotos }, adicionales] = await Promise.all([getRentabilidadTienda(), getCostosAdicionales()]);
-    const costos = adicionales.filter((c) => (canal === 'todo' ? c.canal !== 'meli' : c.canal === (canal === 'online' ? 'tienda' : 'local')));
+    const costos = adicionales.filter((c) => (canal === 'todo' ? c.canal === 'tienda' || c.canal === 'local' : c.canal === (canal === 'online' ? 'tienda' : 'local')));
     const ventas = canal === 'todo' ? todas : todas.filter((v) => v.canal === canal);
     const conPauta = canal !== 'local';
     const primerDia = todas.reduce((m, v) => (v.fecha < m ? v.fecha : m), '9999-12-31');
