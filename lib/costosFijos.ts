@@ -56,7 +56,7 @@ export async function leerSueldos(id: string) {
   if (h < 0) throw new Error('No encontré la fila de títulos («Nombre») en la liquidación');
   const cab = filas[h].map((c) => String(c ?? '').toLowerCase());
   const col = (re: RegExp) => cab.findIndex((c) => re.test(c));
-  const cTipo = col(/^tipo/), cTotal = col(/total a pagar/), cReal = col(/total real/), cDif = col(/diferencial/);
+  const cTipo = col(/^tipo/), cTotal = col(/total a pagar/), cReal = col(/total real/), cDif = col(/diferencial/), cBlanco = col(/liquidaci[oó]n en blanco/);
   const grupos = new Map<string, GrupoSueldos>();
   let diferencial = 0;
   for (const f of filas.slice(h + 1)) {
@@ -66,7 +66,9 @@ export async function leerSueldos(id: string) {
     const total = plata(f[cTotal]) || plata(f[cReal]);
     const dif = cDif >= 0 ? plata(f[cDif]) : 0;
     if (!total && !dif) continue;
-    const grupo = tipo.includes('socio') ? 'Retiro de socios' : !tipo || tipo.includes('freelance') ? 'Freelance' : 'Empleados';
+    // Quien cobra parte por recibo es empleado aunque la planilla diga «Freelance» (Débora, Juampi 4-dic-2026).
+    const enBlanco = cBlanco >= 0 && plata(f[cBlanco]) > 0;
+    const grupo = tipo.includes('socio') ? 'Retiro de socios' : !enBlanco && (!tipo || tipo.includes('freelance')) ? 'Freelance' : 'Empleados';
     const g = grupos.get(grupo) ?? { grupo, personas: 0, total: 0 };
     g.personas++;
     g.total += total + dif;
