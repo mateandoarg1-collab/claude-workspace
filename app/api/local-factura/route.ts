@@ -1,6 +1,7 @@
 import { google } from 'googleapis';
 import { getAuth } from '@/lib/sheets';
 import { cuitValido, emitirFactura, facturaDePagoMP, notaDeCreditoTotal, type FacturaLocal } from '@/lib/ecommapp';
+import { SUCURSALES, nroTxt, sucursalDe } from '@/lib/localSucursal';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -34,7 +35,7 @@ const guardada = (f: unknown[]): FacturaLocal | null => { try { return f[19] ? J
 async function fila(nro: number) {
   let v: unknown[][] = [];
   for (let k = 0; ; k++) { // Google limita lecturas por minuto (cupo compartido con los paneles): esperar y reintentar
-    try { v = (await sheets().spreadsheets.values.get({ spreadsheetId: ID, range: `'${HOJA}'!A2:T`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? []; break; }
+    try { v = (await sheets().spreadsheets.values.get({ spreadsheetId: ID, range: `'${HOJA}'!A2:U`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? []; break; }
     catch (e) { if (k >= 3 || !/quota|rate/i.test(String(e))) throw e; await new Promise((r) => setTimeout(r, 4000 * (k + 1))); }
   }
   const i = v.findIndex((f) => Number(f[0]) === nro);
@@ -114,7 +115,7 @@ export async function POST(req: Request) {
     const desc = sub > 0 && total < sub ? Math.round((1 - total / sub) * 1e6) / 1e4 : 0;
     const fa = await emitirFactura({
       clave: `mateando-local-${nro}-${documento}-pv${PUNTO_VENTA_LOCAL}`, documento, puntoVenta: PUNTO_VENTA_LOCAL,
-      referencia: `LOCAL-${nro}`, notas: `Local Costa Rica 5651 · Pedido N° ${nro}`, email: /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email) ? email : undefined,
+      referencia: `LOCAL-${nro}`, notas: `Local ${SUCURSALES[sucursalDe(x.f[20])].direccion} · Pedido N° ${nroTxt(nro, x.f[20])}`, email: /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email) ? email : undefined,
       items: items.map((i) => ({ description: i.nombre.replace(/ \[.*?\]/g, '').slice(0, 200), quantity: i.cant, unit_price: i.precio, vat_rate_id: 5, ...(desc ? { discount_percentage: desc } : {}) })),
     });
     const final = { ...fa, ...reemplaza }; // 2) la factura nueva al CUIT (si había una B de MP, queda anotada cuál reemplaza)

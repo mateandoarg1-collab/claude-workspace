@@ -1,16 +1,20 @@
 import { google } from 'googleapis';
 import { getAuth } from '@/lib/sheets';
+import { SUCURSALES, type Sucursal } from '@/lib/localSucursal';
 
 // Planilla "Mateando_Flujo_Efectivo COSTA RICA" del local: pestaña Movimientos (A fecha solo en la 1ª fila del día ·
 // B tipo · C categoría · D detalle · E ingreso $ · F egreso $ · G saldo $ · H USD · I saldo USD · J euros · K saldo
 // euros · L observaciones; datos desde la fila 4), pestaña "Ventas Caja" y "Cierres Caja".
+// Cada sucursal tiene su pestaña de movimientos con el mismo formato: "Movimientos" (Palermo) y "Movimientos Güemes".
 export const EFECTIVO_ID = '1Gy8M6ccHZr-BX86bC2CHW5M2Ryzz8LX7EmHaZvX57wc';
 export const sheetsRW = () => google.sheets({ version: 'v4', auth: getAuth() });
 export const hoyAR = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10).split('-').reverse().join('/');
 const num = (s: unknown) => Number(String(s ?? '').replace(/[$\s,]/g, '')) || 0;
 
-export async function movimientos() {
-  const r = await sheetsRW().spreadsheets.values.get({ spreadsheetId: EFECTIVO_ID, range: 'Movimientos!A4:L' });
+const tabDe = (suc: Sucursal = 'palermo') => `'${SUCURSALES[suc].movimientos}'`;
+
+export async function movimientos(suc: Sucursal = 'palermo') {
+  const r = await sheetsRW().spreadsheets.values.get({ spreadsheetId: EFECTIVO_ID, range: `${tabDe(suc)}!A4:L` });
   return r.data.values ?? [];
 }
 
@@ -26,8 +30,8 @@ export function saldos(v: string[][]) {
 }
 
 // Agrega un movimiento con el mismo formato que cargan las chicas (los saldos quedan como fórmula).
-export async function agregarMovimiento(m: { tipo: 'Ingreso' | 'Egreso'; categoria: string; detalle: string; pesos?: number; usd?: number; eur?: number; vuelto?: number; obs?: string }) {
-  const v = await movimientos();
+export async function agregarMovimiento(m: { tipo: 'Ingreso' | 'Egreso'; categoria: string; detalle: string; pesos?: number; usd?: number; eur?: number; vuelto?: number; obs?: string }, suc: Sucursal = 'palermo') {
+  const v = await movimientos(suc);
   let fecha = '';
   for (const f of v) if (f[0]) fecha = f[0];
   const n = v.length + 4;
@@ -41,7 +45,7 @@ export async function agregarMovimiento(m: { tipo: 'Ingreso' | 'Egreso'; categor
     m.obs || 'Caja local',
   ];
   await sheetsRW().spreadsheets.values.update({
-    spreadsheetId: EFECTIVO_ID, range: `Movimientos!A${n}:L${n}`, valueInputOption: 'USER_ENTERED', requestBody: { values: [fila] },
+    spreadsheetId: EFECTIVO_ID, range: `${tabDe(suc)}!A${n}:L${n}`, valueInputOption: 'USER_ENTERED', requestBody: { values: [fila] },
   });
   return n;
 }

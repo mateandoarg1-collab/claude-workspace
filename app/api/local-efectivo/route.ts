@@ -1,11 +1,13 @@
 import { google } from 'googleapis';
 import { getAuth } from '@/lib/sheets';
-import { saldos, agregarMovimiento } from '@/lib/localEfectivo';
+import { saldos, agregarMovimiento, movimientos } from '@/lib/localEfectivo';
+import { sucursalDe, type Sucursal } from '@/lib/localSucursal';
 
 // Caja de efectivo del local (planilla "Mateando_Flujo_Efectivo COSTA RICA", pestaña Movimientos) para la app aparte
 // de la caja (mateando-local.vercel.app). Columnas: A fecha (solo en la 1ª fila del día) · B tipo · C categoría ·
 // D detalle · E ingreso $ · F egreso $ · G saldo $ (fórmula) · H USD (+ entra / − sale) · I saldo USD · J euros ·
-// K saldo euros · L observaciones.
+// K saldo euros · L observaciones. Cada sucursal tiene su pestaña (?sucursal=palermo|guemes, o "sucursal" en el POST):
+// "Movimientos" (Palermo) y "Movimientos Güemes" (Mar del Plata, desde dic-2026).
 const ID = '1Gy8M6ccHZr-BX86bC2CHW5M2Ryzz8LX7EmHaZvX57wc';
 const ORIGEN = 'https://mateando-local.vercel.app';
 const CORS = { 'access-control-allow-origin': ORIGEN, 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-allow-headers': 'content-type,x-pin' };
@@ -22,10 +24,7 @@ const num = (s: unknown) => Number(String(s ?? '').replace(/[$\s,]/g, '')) || 0;
 const hoyAR = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10).split('-').reverse().join('/');
 const sheets = () => google.sheets({ version: 'v4', auth: getAuth() });
 
-async function filas() {
-  const r = await sheets().spreadsheets.values.get({ spreadsheetId: ID, range: 'Movimientos!A4:L' });
-  return r.data.values ?? [];
-}
+const filas = (suc: Sucursal) => movimientos(suc);
 
 export async function OPTIONS() {
   return new Response(null, { headers: CORS });
@@ -35,7 +34,7 @@ export async function OPTIONS() {
 export async function GET(req: Request) {
   const no = sinPermiso(req); if (no) return no;
   try {
-    const v = await filas();
+    const v = await filas(sucursalDe(new URL(req.url).searchParams.get('sucursal')));
     let saldo = 0, saldoUsd = 0, fecha = '';
     const conFecha: { fecha: string; f: string[] }[] = [];
     for (const f of v) {
@@ -59,13 +58,14 @@ export async function POST(req: Request) {
   const no = sinPermiso(req); if (no) return no;
   try {
     const b = await req.json();
-    if (b.cierre) return cierre(b);
+    const suc = sucursalDe(b.sucursal);
+    if (b.cierre) return cierre(b, suc);
     const tipo = b.tipo === 'Egreso' ? 'Egreso' : 'Ingreso';
     const categoria = String(b.categoria ?? '').slice(0, 40);
     const pesos = Math.abs(Number(b.pesos) || 0), usd = Number(b.usd) || 0;
     if (!categoria || (!pesos && !usd)) return Response.json({ error: 'Falta monto o categoría' }, { status: 400, headers: CORS });
     const n = await agregarMovimiento({ tipo, categoria, detalle: String(b.detalle ?? '').slice(0, 120), pesos, usd,
-      vuelto: Math.abs(Number(b.vuelto) || 0), obs: String(b.obs ?? '').slice(0, 200) || 'Caja local' });
+      vuelto: Math.abs(Number(b.vuelto) || 0), obs: String(b.obs ?? '').slice(0, 200) || 'Caja local' }, suc);
     return Response.json({ ok: true, fila: n }, { headers: CORS });
   } catch (e) {
     return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500, headers: CORS });
@@ -75,18 +75,21 @@ export async function POST(req: Request) {
 // Cierre de caja: la cajera cuenta la plata y se compara con el saldo de la planilla. Queda registrado en la pestaña
 // "Cierres Caja" (no toca Movimientos: si hay diferencia, se ve ahí y se decide aparte).
 const CIERRES = 'Cierres Caja';
-async function cierre(b: Record<string, unknown>) {
+async function cierre(b: Record<string, unknown>, suc: Sucursal) {
   const s = sheets();
   const meta = await s.spreadsheets.get({ spreadsheetId: ID, fields: 'sheets.properties.title' });
   if (!meta.data.sheets?.some((x) => x.properties?.title === CIERRES)) {
     await s.spreadsheets.batchUpdate({ spreadsheetId: ID, requestBody: { requests: [{ addSheet: { properties: { title: CIERRES, gridProperties: { frozenRowCount: 1 } } } }] } });
     await s.spreadsheets.values.update({ spreadsheetId: ID, range: `'${CIERRES}'!A1`, valueInputOption: 'RAW', requestBody: { values: [[
-      'fecha_hora', 'cajera', 'esperado_pesos', 'contado_pesos', 'diferencia_pesos', 'esperado_usd', 'contado_usd', 'diferencia_usd', 'observaciones']] } });
+      'fecha_hora', 'cajera', 'esperado_pesos', 'contado_pesos', 'diferencia_pesos', 'esperado_usd', 'contado_usd', 'diferencia_usd', 'observaciones', 'sucursal']] } });
   }
-  const { saldo, saldoUsd } = saldos(await filas());
+  // Columna J = sucursal (dic-2026): los cierres viejos no la tienen (= Palermo); se agrega el encabezado si falta.
+  const j1 = (await s.spreadsheets.values.get({ spreadsheetId: ID, range: `'${CIERRES}'!J1` })).data.values?.[0]?.[0];
+  if (!j1) await s.spreadsheets.values.update({ spreadsheetId: ID, range: `'${CIERRES}'!J1`, valueInputOption: 'RAW', requestBody: { values: [['sucursal']] } });
+  const { saldo, saldoUsd } = saldos(await filas(suc));
   const contado = Math.round(Number(b.contado) || 0), contadoUsd = Math.round(Number(b.contadoUsd) || 0);
   const ahora = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
-  const fila = [ahora, String(b.cajera ?? '').slice(0, 40), saldo, contado, contado - saldo, saldoUsd, contadoUsd, contadoUsd - saldoUsd, String(b.obs ?? '').slice(0, 200)];
-  await s.spreadsheets.values.append({ spreadsheetId: ID, range: `'${CIERRES}'!A:I`, valueInputOption: 'RAW', requestBody: { values: [fila] } });
+  const fila = [ahora, String(b.cajera ?? '').slice(0, 40), saldo, contado, contado - saldo, saldoUsd, contadoUsd, contadoUsd - saldoUsd, String(b.obs ?? '').slice(0, 200), suc];
+  await s.spreadsheets.values.append({ spreadsheetId: ID, range: `'${CIERRES}'!A:J`, valueInputOption: 'RAW', requestBody: { values: [fila] } });
   return Response.json({ ok: true, esperado: saldo, esperadoUsd: saldoUsd, dif: contado - saldo, difUsd: contadoUsd - saldoUsd }, { headers: CORS });
 }

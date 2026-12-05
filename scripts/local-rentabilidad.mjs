@@ -80,7 +80,7 @@ async function comisionMP(id) {
   return null;
 }
 
-const filas = (await get(EFECTIVO, "'Ventas Caja'!A2:R")).filter((f) => f[0] && f[14] !== 'anulada');
+const filas = (await get(EFECTIVO, "'Ventas Caja'!A2:U")).filter((f) => f[0] && f[14] !== 'anulada');
 const ventas = [];
 for (const f of filas) {
   let items = []; try { items = JSON.parse(f[15] || '[]'); } catch {}
@@ -88,7 +88,8 @@ for (const f of filas) {
   if (!pagos.length) pagos = [{ medio: f[5], pesos: Number(f[10]) || 0 }];
   const productos = [];
   for (const it of items) { const { n, v } = await reconstruir(it); productos.push({ n, v, q: it.cant, local: !!it.local, nombre: it.nombre }); }
-  ventas.push({ nro: Number(f[0]), fecha: f[1], dia: f[2], total: Number(f[10]) || 0, pagos, mp: String(f[16] ?? '').match(/MP (\d+)/)?.[1], productos });
+  ventas.push({ nro: Number(f[0]), fecha: f[1], dia: f[2], total: Number(f[10]) || 0, pagos, mp: String(f[16] ?? '').match(/MP (\d+)/)?.[1], productos,
+    sucursal: String(f[20] ?? '').trim().toLowerCase() === 'guemes' ? 'guemes' : 'palermo' }); // col U (dic-2026): vacía = Palermo
 }
 
 // CMV + bolsa con scripts/cmv/cmv_orden.py (local = una bolsa por pedido)
@@ -117,12 +118,12 @@ const salida = ventas.map((v) => {
   const iva = fact - fact / IVA, iibb = (fact / IVA) * IIBB, debcred = fact * DEB_CRED, financiera = transf * FINANCIERA;
   const ganancia = v.total - c.cmv - c.empaque - comision - iva - iibb - debcred - financiera;
   const sinCosto = [...new Set([...(c.sin_costo_n ?? []), ...(c.sin_regla ?? [])])].join(' | ');
-  return [v.nro, v.fecha, v.dia, v.total, r2(c.cmv), r2(c.empaque), r2(comision), r2(iva), r2(iibb), r2(debcred), r2(financiera), r2(ganancia), sinCosto, ahora];
+  return [v.nro, v.fecha, v.dia, v.total, r2(c.cmv), r2(c.empaque), r2(comision), r2(iva), r2(iibb), r2(debcred), r2(financiera), r2(ganancia), sinCosto, ahora, v.sucursal];
 });
 const meta = await sheets.spreadsheets.get({ spreadsheetId: EFECTIVO, fields: 'sheets.properties.title' });
 if (!meta.data.sheets.some((s) => s.properties.title === TAB))
   await sheets.spreadsheets.batchUpdate({ spreadsheetId: EFECTIVO, requestBody: { requests: [{ addSheet: { properties: { title: TAB, gridProperties: { frozenRowCount: 1 } } } }] } });
 await sheets.spreadsheets.values.clear({ spreadsheetId: EFECTIVO, range: `'${TAB}'!A:Z` });
 await sheets.spreadsheets.values.update({ spreadsheetId: EFECTIVO, range: `'${TAB}'!A1`, valueInputOption: 'RAW', requestBody: { values: [
-  ['pedido', 'fecha_hora', 'dia', 'venta', 'cmv', 'bolsa_empaque', 'comision_mp', 'iva', 'iibb', 'deb_cred', 'financiera', 'ganancia', 'sin_costo', 'actualizado'], ...salida] } });
+  ['pedido', 'fecha_hora', 'dia', 'venta', 'cmv', 'bolsa_empaque', 'comision_mp', 'iva', 'iibb', 'deb_cred', 'financiera', 'ganancia', 'sin_costo', 'actualizado', 'sucursal'], ...salida] } });
 console.log(`Rentabilidad local: ${salida.length} ventas, ganancia $${Math.round(salida.reduce((s, f) => s + f[11], 0)).toLocaleString('es-AR')}, sin costo: ${salida.filter((f) => f[12]).length}`);
