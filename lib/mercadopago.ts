@@ -107,7 +107,7 @@ async function summarize(fromISO: string, toISO: string, filter: (p: Payment) =>
 }
 
 // Pagos del local (Point + QR INSTORE) con hora y medio, para unirlos con las ventas de la caja del local.
-export type PagoLocal = { id: number; monto: number; fecha: number; tipo: string; marca: string };
+export type PagoLocal = { id: number; monto: number; fecha: number; tipo: string; marca: string; store: string };
 export async function getPagosLocal(fromISO: string, toISO: string): Promise<PagoLocal[]> {
   const out = new Map<number, PagoLocal>();
   for (const filter of [{ operation_type: 'pos_payment' }, { 'point_of_interaction.type': 'INSTORE' }] as Record<string, string>[]) {
@@ -116,15 +116,35 @@ export async function getPagosLocal(fromISO: string, toISO: string): Promise<Pag
     for (let offset = 0; offset < 1000; offset += 100) {
       params.set('offset', String(offset));
       // MP a veces devuelve 0 resultados de golpe (la mitad de las veces en nov-2026): se reintenta hasta 6 veces.
-      let d: { results: (Payment & { date_created: string; payment_type_id?: string; payment_method_id?: string })[] } = { results: [] };
+      let d: { results: (Payment & { date_created: string; payment_type_id?: string; payment_method_id?: string; store_id?: string | number | null })[] } = { results: [] };
       for (let intento = 0; intento < 6 && !d.results.length; intento++) {
         const res = await fetch(`https://api.mercadopago.com/v1/payments/search?${params}`, { headers: { Authorization: `Bearer ${TOKEN}` }, cache: 'no-store' });
         if (!res.ok) throw new Error(`MP API: ${res.status}`);
         d = await res.json();
       }
-      for (const p of d.results) out.set(p.id, { id: p.id, monto: p.transaction_amount, fecha: Date.parse(p.date_created), tipo: p.payment_type_id ?? '', marca: p.payment_method_id ?? '' });
+      for (const p of d.results) out.set(p.id, { id: p.id, monto: p.transaction_amount, fecha: Date.parse(p.date_created), tipo: p.payment_type_id ?? '', marca: p.payment_method_id ?? '', store: String(p.store_id ?? '') });
       if (d.results.length < 100) break;
     }
   }
   return [...out.values()];
+}
+
+// Sucursal del local de cada "sucursal" (store) de Mercado Pago, por su nombre o dirección (dic-2026: abre Güemes en
+// Mar del Plata con un Point nuevo en la misma cuenta). Güemes / Mar del Plata → 'guemes'; Costa Rica / CABA / Palermo
+// → 'palermo'. 50131758 tiene la dirección vieja de Miramar pero su caja es "COSTA RICA 5651" (Palermo). Una store que
+// no se reconoce no se devuelve: sus cobros pueden unirse con ventas de cualquiera de los dos locales.
+let cacheStores: { t: number; m: Map<string, 'palermo' | 'guemes'> } | null = null;
+export async function getSucursalesMP(): Promise<Map<string, 'palermo' | 'guemes'>> {
+  if (cacheStores && Date.now() - cacheStores.t < 6 * 3600e3) return cacheStores.m;
+  const m = new Map<string, 'palermo' | 'guemes'>([['50131758', 'palermo']]);
+  const res = await fetch('https://api.mercadopago.com/users/1136055893/stores/search?limit=50', { headers: { Authorization: `Bearer ${TOKEN}` }, cache: 'no-store' });
+  if (!res.ok) throw new Error(`MP stores: ${res.status}`);
+  const j: { results?: { id: string | number; name?: string; external_id?: string; location?: { address_line?: string } }[] } = await res.json();
+  for (const st of j.results ?? []) {
+    const t = `${st.name ?? ''} ${st.external_id ?? ''} ${st.location?.address_line ?? ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    if (/GUEMES|MAR DEL PLATA/.test(t)) m.set(String(st.id), 'guemes');
+    else if (/COSTA RICA|PALERMO|CABA/.test(t)) m.set(String(st.id), 'palermo');
+  }
+  cacheStores = { t: Date.now(), m };
+  return m;
 }
