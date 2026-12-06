@@ -40,7 +40,11 @@ probó Hetzner manteniendo la sesión para que GitHub Actions leyera Métricas; 
 
 ## Iniciar sesión a mano en Empretienda (la primera vez, o cuando llega el mail «se cerró la sesión de Empretienda»)
 
-En el servidor:
+**Atajo (desde 6-dic-2026):** en la Terminal de la Mac, `loginempre` (alias de `scripts/servidor/login-servidor.sh`)
+hace todo lo de abajo solo: prende noVNC, abre el login en el servidor, arma el túnel, abre el navegador y apaga todo
+cuando aparece el panel. El login de la Mac (perfil `~/tildar_profile` de la app mateandobot) quedó como `loginempremac`.
+
+A mano, en el servidor:
 
 ```bash
 systemctl start vnc novnc
