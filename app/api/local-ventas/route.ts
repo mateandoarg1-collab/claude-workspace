@@ -20,7 +20,7 @@ function sinPermiso(req: Request) {
   return Response.json({ error: 'Clave incorrecta' }, { status: 401, headers: CORS });
 }
 const sheets = () => google.sheets({ version: 'v4', auth: getAuth() });
-const filas = async () => (await sheets().spreadsheets.values.get({ spreadsheetId: ID, range: `'${HOJA}'!A2:U`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [];
+const filas = async () => (await sheets().spreadsheets.values.get({ spreadsheetId: ID, range: `'${HOJA}'!A2:V`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [];
 const n = (x: unknown) => Math.round(Number(x) || 0);
 // Partes del pago (col R, JSON): [{medio, pesos, cotiz?, monto?}]. Ventas viejas sin R: una sola parte con el total.
 type Parte = { medio: string; pesos: number; cotiz?: number; monto?: number };
@@ -130,22 +130,33 @@ export async function POST(req: Request) {
     const items = (Array.isArray(b.items) ? b.items : []).slice(0, 100).map((i: Record<string, unknown>) => ({
       nombre: txt(i.nombre, 160), cant: n(i.cant) || 1, precio: n(i.precio), local: !!i.local, n: txt(i.n, 160), v: txt(i.v, 200) }));
     if (!items.length) return Response.json({ error: 'Venta sin productos' }, { status: 400, headers: CORS });
+    // MODO SIN INTERNET (Juampi, 5-dic-2026): la caja guarda la venta en el equipo y la sube cuando vuelve la conexión,
+    // con offlineId (único por venta) y cuando (hora real de la venta, en ms). offlineId va en la columna V: si llega dos
+    // veces (se cortó justo al subirla) se devuelve la que ya estaba, así nunca se carga dos veces.
+    const offlineId = txt(b.offlineId, 60);
+    if (offlineId) {
+      const ya = v.find((f) => String(f[21] ?? '') === offlineId);
+      if (ya) return Response.json({ ok: true, repetida: true, nro: n(ya[0]), nroTxt: nroTxt(ya[0], ya[20]), sucursal: sucursalDe(ya[20]), dia: ya[2], hora: ya[3] }, { headers: CORS });
+    }
     const nro = Math.max(0, ...v.map((f) => n(f[0]))) + 1; // uno solo para las dos sucursales: nunca se repite
     const suc = sucursalDe(b.sucursal);
     const pagos: Parte[] = (Array.isArray(b.pagos) && b.pagos.length ? b.pagos : [{ medio: b.medio, pesos: b.total }]).slice(0, 4).map((p: Record<string, unknown>) => ({
       medio: txt(p.medio, 20), pesos: n(p.pesos), ...(p.cotiz ? { cotiz: Number(p.cotiz) || 0, monto: Math.round((Number(p.monto) || 0) * 100) / 100 } : {}) }));
-    const ahora = new Date(Date.now() - 3 * 3600e3);
+    // Hora de la venta: la de ahora, o la real si es una venta hecha sin internet (hasta 10 días atrás, nunca a futuro).
+    const t0 = Number(b.cuando), real = t0 > Date.now() - 10 * 864e5 && t0 <= Date.now() + 5 * 60e3 ? t0 : Date.now();
+    const ahora = new Date(real - 3 * 3600e3);
     const dia = ahora.toISOString().slice(0, 10).split('-').reverse().join('/');
     const hora = ahora.toISOString().slice(11, 16);
     const fila = [nro, ahora.toISOString().slice(0, 16).replace('T', ' '), dia, hora, txt(b.cajera, 40), txt(b.medio, 30), n(b.sub), n(b.dTransf),
       n(b.conDesc), Number(b.d) || 0, n(b.total), items.reduce((s: number, i: { cant: number }) => s + i.cant, 0),
       items.map((i: { cant: number; nombre: string }) => `${i.cant}x ${i.nombre}`).join(' | '), txt(b.com, 300), 'ok', JSON.stringify(items), '', JSON.stringify(pagos),
-      '', '', suc]; // S mail y T factura vacíos; U sucursal (una caja vieja que no la manda = Palermo)
-    await sheets().spreadsheets.values.update({ spreadsheetId: ID, range: `'${HOJA}'!A${v.length + 2}:U${v.length + 2}`, valueInputOption: 'RAW', requestBody: { values: [fila] } });
+      '', '', suc, offlineId]; // S mail y T factura vacíos; U sucursal (una caja vieja que no la manda = Palermo); V id sin internet
+    await sheets().spreadsheets.values.update({ spreadsheetId: ID, range: `'${HOJA}'!A${v.length + 2}:V${v.length + 2}`, valueInputOption: 'RAW', requestBody: { values: [fila] } });
     // Venta en efectivo: entra la plata en la planilla de efectivo de su sucursal, sin cargarla dos veces.
     let efectivo = null;
     if (pagos.some((p) => ['Efectivo', 'USD', 'EUR'].includes(p.medio))) {
-      try { await moverEfectivo(pagos, 'Ingreso', `Pedido N° ${nroTxt(nro, suc)} · ${fila[4]}`, suc); efectivo = 'ok'; }
+      const det = `Pedido N° ${nroTxt(nro, suc)} · ${fila[4]}${offlineId ? ` · venta sin internet del ${dia} ${hora}` : ''}`;
+      try { await moverEfectivo(pagos, 'Ingreso', det, suc); efectivo = 'ok'; }
       catch (e) { efectivo = e instanceof Error ? e.message : String(e); }
     }
     return Response.json({ ok: true, nro, nroTxt: nroTxt(nro, suc), sucursal: suc, dia, hora, efectivo }, { headers: CORS });
