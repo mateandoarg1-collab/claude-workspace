@@ -19,13 +19,22 @@ export default function AvisoTildador() {
   const [e, setE] = useState<Estado | null>(null);
   const [ahora] = useState(() => Date.now());
   useEffect(() => {
+    // Si Sheets frena la lectura (cuota por minuto al abrir el panel) reintenta a los 20 s; después, cada 2 min.
     let vivo = true;
-    fetch('/api/tildador', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => vivo && !d.error && setE(d))
-      .catch(() => {});
+    let t: ReturnType<typeof setTimeout>;
+    const leer = () =>
+      fetch('/api/tildador', { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((d) => {
+          if (!vivo) return;
+          if (!d.error) setE(d);
+          t = setTimeout(leer, d.error ? 20000 : 120000);
+        })
+        .catch(() => vivo && (t = setTimeout(leer, 20000)));
+    leer();
     return () => {
       vivo = false;
+      clearTimeout(t);
     };
   }, []);
   if (!e) return null;
