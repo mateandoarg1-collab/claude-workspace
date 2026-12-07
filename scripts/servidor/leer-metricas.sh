@@ -10,9 +10,9 @@ GOOGLE_SERVICE_ACCOUNT_KEY="$(cat /root/mateando/sa.json)" || exit 1
 export GOOGLE_SERVICE_ACCOUNT_KEY
 salida=$(flock -w 900 /root/mateando/.navegador timeout 25m node scripts/empretienda-metricas.mjs 2>&1); codigo=$?
 echo "$salida"
-# si se cerró la sesión, avisar por mail (como mucho cada 12 h): hay que iniciarla de nuevo a mano por el captcha
+# si se cerró la sesión: ya no se manda mail (7-dic-2026), queda marcada y /canales la muestra en rojo. La marca la borra
+# el tildador cuando vuelve a pasar sin esa falla.
 if echo "$salida" | grep -q "Se cerró la sesión de Empretienda"; then
-  python3 scripts/servidor/avisar.py sesion "Panel: se cerró la sesión de Empretienda del servidor" \
-    "El servidor no puede leer Métricas ni tildar comprobantes hasta que se inicie sesión de nuevo en Empretienda (captcha). Pedile a Claude que abra la ventana del servidor." || true
+  touch /root/tildar_comprobantes/.sesion_vencida
 fi
 exit $codigo

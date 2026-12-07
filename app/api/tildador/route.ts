@@ -14,6 +14,7 @@ export async function GET() {
       ultimoTildado: String(v.ultimo_tildado ?? ''),
       estado: String(v.estado ?? ''),
       resumen: String(v.resumen ?? ''),
+      sesionVencida: !!v.sesion_vencida,
       pendientes: v.pendientes === '' || v.pendientes == null ? null : Number(v.pendientes),
     });
   } catch (e: unknown) {

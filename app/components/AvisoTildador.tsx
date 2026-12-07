@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-type Estado = { revision: string; ultimoTildado: string; estado: string; resumen: string; pendientes: number | null };
+type Estado = { revision: string; ultimoTildado: string; estado: string; resumen: string; pendientes: number | null; sesionVencida?: boolean };
 
 const hace = (iso: string, ahora: number) => {
   if (!iso) return 'nunca';
@@ -29,6 +29,15 @@ export default function AvisoTildador() {
     };
   }, []);
   if (!e) return null;
+  if (e.sesionVencida)
+    return (
+      <div className="rounded-xl border border-rose-700 bg-rose-950/60 px-4 py-3 text-sm">
+        <div className="font-bold text-rose-300 text-base">🚨 FALLÓ SESIÓN EMPRETIENDA, NO ESTAMOS TILDANDO COMPROBANTES!</div>
+        <div className="text-rose-200/80 mt-0.5">
+          Abrí la Terminal y escribí <b>loginempre</b> para iniciar sesión de nuevo. Último tildado {hace(e.ultimoTildado, ahora)}.
+        </div>
+      </div>
+    );
   const minRev = e.revision ? (ahora - Date.parse(e.revision)) / 60000 : Infinity;
   const mal = e.estado === 'error' || minRev > 30;
   return (
