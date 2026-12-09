@@ -7,6 +7,10 @@
 // payment.status: 1 pagada · 0 pendiente (transferencia sin confirmar) · 4 devuelta · 5 rechazada/abandonada.
 // payment.method: 1 Mercado Pago · 3 Acordar (Local) · 5 Transferencia · 8 GoCuotas.
 
+import { existsSync, readFileSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+
 const ORDENES = 'https://dashboard.empretienda.ar.ua.la/1/orders';
 const PRODUCTOS = 'https://api.empretienda.com/producto';
 const DIAS = 60;
@@ -46,6 +50,7 @@ async function json(page, url, auth) {
 // (lo cobrado al comprador y lo que paga la tienda por el envío gratis, que Empretienda cotiza con la cuenta de OCA),
 // pago y productos con SKU. Sin datos personales: del destino solo ciudad, provincia y código postal.
 const ventas = new Map();
+export const ORDENES_COLS = ['order_id', 'numero', 'fecha', 'total', 'metodo', 'pago', 'provincia', 'productos'];
 export const VENTAS_COLS = ['order_id', 'numero', 'fecha', 'pago_metodo', 'pago_estado', 'mp_pago_id', 'subtotal', 'cupon', 'desc_pago',
   'envio_cobrado', 'envio_gratis', 'envio_metodo', 'envio', 'cp', 'provincia', 'ciudad', 'productos', 'medio_local'];
 
@@ -85,13 +90,18 @@ export function venta(o) {
   ];
 }
 
-// Órdenes creadas en los últimos `dias` días (el listado viene de la más nueva a la más vieja).
-export async function leerOrdenes(page, dias) {
+// Órdenes creadas en los últimos `dias` días (el listado viene de la más nueva a la más vieja). Devuelve también el
+// corte usado y si el listado llegó hasta él (`completas`: false si se cortó por el tope de páginas). `pausa` (ms)
+// entre páginas para los barridos largos, así no salta el firewall de Empretienda (23-nov-2026).
+export async function leerOrdenes(page, dias, { pausa = 0 } = {}) {
   const auth = await token(page, 'https://panel.empretienda.com/listado-de-ventas', 'ar.ua.la/1/orders');
   const corte = new Date(Date.now() - dias * 864e5).toISOString();
   const filas = new Map();
+  let completas = true;
   for (const archived of [0, 1]) {
-    for (let p = 0; p < 200; p++) {
+    let llego = false;
+    for (let p = 0; p < 400; p++) {
+      if (p && pausa) await page.waitForTimeout(pausa);
       const lote = await json(page, `${ORDENES}?page=${p}&limit=100&sort=1&archived=${archived}`, auth);
       for (const o of lote) {
         if (o.created_at < corte) continue;
@@ -107,10 +117,11 @@ export async function leerOrdenes(page, dias) {
           (o.products ?? []).map((x) => `${String(x.product_id).replace(/^product-/, '')}:${x.quantity}`).join(','),
         ]);
       }
-      if (lote.length < 100 || lote.at(-1).created_at < corte) break;
+      if (lote.length < 100 || lote.at(-1).created_at < corte) { llego = true; break; }
     }
+    if (!llego) completas = false;
   }
-  return [...filas.values()].sort((a, b) => String(b[2]).localeCompare(String(a[2])));
+  return { filas: [...filas.values()].sort((a, b) => String(b[2]).localeCompare(String(a[2]))), corte, completas };
 }
 
 export async function leerProductos(page) {
@@ -124,43 +135,103 @@ export async function leerProductos(page) {
   return filas;
 }
 
+// Pisa la pestaña desde A1 y recién después borra lo que sobra abajo, así nunca queda vacía en el medio (antes era
+// clear + update: si fallaba el update, quedaba vacía). Cada fila se completa hasta el ancho del encabezado: las que se
+// leen de la planilla vienen sin las celdas vacías del final y si no quedaría lo que había antes en esa posición.
 async function escribir(sheets, spreadsheetId, tab, encabezado, filas) {
-  const meta = await sheets.spreadsheets.get({ spreadsheetId });
-  if (!meta.data.sheets.some((s) => s.properties.title === tab)) {
+  const meta = await sheets.spreadsheets.get({ spreadsheetId, fields: 'sheets.properties(title,gridProperties.rowCount)' });
+  const hoja = meta.data.sheets.find((s) => s.properties.title === tab);
+  if (!hoja) {
     await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: [{ addSheet: { properties: { title: tab } } }] } });
   }
-  await sheets.spreadsheets.values.clear({ spreadsheetId, range: `'${tab}'!A:Z` });
-  await sheets.spreadsheets.values.update({
-    spreadsheetId,
-    range: `'${tab}'!A1`,
-    valueInputOption: 'RAW',
-    requestBody: { values: [encabezado, ...filas] },
-  });
+  const values = [encabezado, ...filas].map((f) => Array.from({ length: encabezado.length }, (_, i) => f[i] ?? ''));
+  await sheets.spreadsheets.values.update({ spreadsheetId, range: `'${tab}'!A1`, valueInputOption: 'RAW', requestBody: { values } });
+  const filasAntes = hoja?.properties.gridProperties?.rowCount ?? 0;
+  if (filasAntes > values.length) {
+    await sheets.spreadsheets.values.clear({ spreadsheetId, range: `'${tab}'!A${values.length + 1}:Z${filasAntes}` });
+  }
 }
 
-// Bajar 60 días tarda ~6 min (hay ~140 órdenes por día contando intentos de pago fallidos): cada corrida baja solo los
-// últimos 7 días, que es donde cambian los estados de pago, y conserva lo anterior que ya estaba en la pestaña.
+// Fila de emp_ordenes a partir de la de emp_ventas: son las mismas órdenes y emp_ventas trae todo lo que hace falta.
+// total = subtotal − cupón − descuento por medio de pago + envío cobrado (comparado el 9-dic-2026: igual al centavo en
+// las 9.239 órdenes que estaban en las dos pestañas).
+export function ordenDesdeVenta(v) {
+  const n = (x) => Number(x) || 0;
+  let productos = '';
+  try { productos = JSON.parse(v[16] || '[]').map((x) => `${x.id}:${x.q}`).join(','); } catch {}
+  return [String(v[0]), v[1], v[2], Math.round((n(v[6]) - n(v[7]) - n(v[8]) + n(v[9])) * 100) / 100, v[3] ?? '', v[4] ?? '', v[14] ?? '', productos];
+}
+
+// Une lo recién bajado (manda en la ventana reciente, desde `corteNuevas`) con lo que ya estaba en las pestañas desde
+// el corte. emp_ordenes se completa con emp_ventas: así se recuperó el 9-dic-2026 lo que se había borrado el 2-dic.
+export function unir({ nuevas, nuevasVentas, previas, previasVentas, corte, corteNuevas }) {
+  const viejas = (filas) => filas.filter((f) => String(f[2]) >= corte && String(f[2]) < corteNuevas);
+  const idsV = new Set(nuevasVentas.map((v) => String(v[0])));
+  const filasVentas = [...nuevasVentas, ...viejas(previasVentas).filter((v) => !idsV.has(String(v[0])))];
+  const idsO = new Set(nuevas.map((o) => String(o[0])));
+  const ordenes = [...nuevas, ...viejas(previas).filter((o) => !idsO.has(String(o[0])))];
+  const ya = new Set(ordenes.map((o) => String(o[0])));
+  const rearmadas = filasVentas.filter((v) => !ya.has(String(v[0]))).map(ordenDesdeVenta);
+  ordenes.push(...rearmadas);
+  const porFecha = (a, b) => String(b[2]).localeCompare(String(a[2]));
+  return { ordenes: ordenes.sort(porFecha), filasVentas: filasVentas.sort(porFecha), rearmadas: rearmadas.length };
+}
+
+// Nunca escribir menos órdenes viejas de las que había: lo anterior a la ventana recién bajada solo puede salir de la
+// pestaña, así que si la orden más vieja queda más nueva que antes, o quedan menos órdenes viejas, algo se leyó mal.
+export function controlarViejas(tab, antes, despues, corte, corteNuevas) {
+  const desdeCorte = (filas) => filas.filter((f) => String(f[2]) >= corte);
+  const a = desdeCorte(antes), d = desdeCorte(despues);
+  if (!a.length) return;
+  const masVieja = (filas) => filas.reduce((m, f) => (String(f[2]) < m ? String(f[2]) : m), '9999');
+  const viejas = (filas) => filas.filter((f) => String(f[2]) < corteNuevas).length;
+  if (masVieja(d) > masVieja(a) || viejas(d) < viejas(a)) {
+    throw new Error(`${tab}: quedaría desde ${masVieja(d).slice(0, 10)} con ${viejas(d)} órdenes viejas (había desde `
+      + `${masVieja(a).slice(0, 10)}, ${viejas(a)}): no escribo nada`);
+  }
+}
+
+// Cada corrida baja solo los últimos RECIENTES días (donde cambian los estados de pago; ~140 órdenes por día contando
+// intentos de pago fallidos) y conserva de la planilla lo anterior, desde DESDE_CHINA.
+// 2-dic-2026 12:07: la lectura de emp_ordenes vino vacía (o falló y el .catch la tomó como vacía), bajó solo 60 días y
+// pisó la pestaña: se perdió todo lo anterior al 3-oct. Desde el 9-dic: si no se puede leer, no se toca nada; si
+// emp_ventas está vacía de verdad, se baja todo desde el corte (como mucho un barrido cada 12 h); y antes de escribir
+// se controla que no se pierdan órdenes viejas.
+const MARCA_BARRIDO = join(tmpdir(), 'mateando-barrido-ordenes');
 export async function volcarOrdenes(page, sheets, spreadsheetId) {
   const t0 = Date.now();
   const seg = () => `${Math.round((Date.now() - t0) / 1000)} s`;
-  const previas = (await sheets.spreadsheets.values.get({ spreadsheetId, range: "'emp_ordenes'!A2:H", valueRenderOption: 'UNFORMATTED_VALUE' }).catch(() => null))?.data.values ?? [];
-  const desde = previas.length ? RECIENTES : DIAS;
-  const nuevas = await leerOrdenes(page, desde);
-  console.log(`Órdenes de ${desde} días bajadas (${seg()})`);
-  const corteNuevas = new Date(Date.now() - desde * 864e5).toISOString();
+  let previas, previasVentas;
+  try {
+    const titulos = (await sheets.spreadsheets.get({ spreadsheetId, fields: 'sheets.properties.title' })).data.sheets.map((s) => s.properties.title);
+    const leer = async (tab, rango) => (titulos.includes(tab)
+      ? (await sheets.spreadsheets.values.get({ spreadsheetId, range: `'${tab}'!${rango}`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? []
+      : []);
+    previas = await leer('emp_ordenes', 'A2:H');
+    previasVentas = await leer('emp_ventas', 'A2:R');
+  } catch (e) {
+    throw new Error(`No pude leer emp_ordenes/emp_ventas, no toco nada: ${String(e?.message ?? e).split('\n')[0]}`);
+  }
   const corte = new Date(Math.min(Date.now() - DIAS * 864e5, Date.parse(DESDE_CHINA))).toISOString();
-  const ids = new Set(nuevas.map((o) => o[0]));
-  const ordenes = [...nuevas, ...previas.filter((o) => o[2] >= corte && o[2] < corteNuevas && !ids.has(o[0]))];
-  await escribir(sheets, spreadsheetId, 'emp_ordenes', ['order_id', 'numero', 'fecha', 'total', 'metodo', 'pago', 'provincia', 'productos'], ordenes);
-  console.log(`emp_ordenes escrita (${seg()})`);
-  // Detalle para la rentabilidad: mismas reglas de corte que emp_ordenes (las viejas se conservan de la planilla).
-  const previasVentas = (await sheets.spreadsheets.values.get({ spreadsheetId, range: "'emp_ventas'!A2:R", valueRenderOption: 'UNFORMATTED_VALUE' }).catch(() => null))?.data.values ?? [];
-  const idsVentas = new Set([...ventas.keys()].map((k) => k.replace(/^order-/, '')));
-  const filasVentas = [...ventas.values(), ...previasVentas.filter((v) => v[2] >= corte && v[2] < corteNuevas && !idsVentas.has(String(v[0])))]
-    .sort((x, y) => String(y[2]).localeCompare(String(x[2])));
+  // emp_ventas tiene todo (emp_ordenes se rearma de ella): solo si está vacía hay que bajar todo desde el corte.
+  const barrido = !previasVentas.length;
+  if (barrido) {
+    const ultimo = existsSync(MARCA_BARRIDO) ? Date.parse(readFileSync(MARCA_BARRIDO, 'utf8')) : 0;
+    if (Date.now() - ultimo < 12 * 3600e3) throw new Error('emp_ventas vacía y ya hubo un barrido completo hace menos de 12 h: no repito');
+    writeFileSync(MARCA_BARRIDO, new Date().toISOString());
+  }
+  const dias = barrido ? Math.ceil((Date.now() - Date.parse(corte)) / 864e5) + 1 : RECIENTES;
+  const { filas: nuevas, corte: corteNuevas, completas } = await leerOrdenes(page, dias, { pausa: barrido ? 1500 : 0 });
+  if (!completas) throw new Error(`El listado no llegó a ${dias} días atrás (tope de páginas): no escribo nada`);
+  console.log(`Órdenes de ${dias} días bajadas${barrido ? ' (emp_ventas vacía: barrido desde el corte)' : ''} (${seg()})`);
+  const { ordenes, filasVentas, rearmadas } = unir({ nuevas, nuevasVentas: [...ventas.values()], previas, previasVentas, corte, corteNuevas });
+  controlarViejas('emp_ventas', previasVentas, filasVentas, corte, corteNuevas);
+  controlarViejas('emp_ordenes', previas, ordenes, corte, corteNuevas);
   await escribir(sheets, spreadsheetId, 'emp_ventas', VENTAS_COLS, filasVentas);
   console.log(`emp_ventas escrita: ${filasVentas.length} (${seg()})`);
+  await escribir(sheets, spreadsheetId, 'emp_ordenes', ORDENES_COLS, ordenes);
+  console.log(`emp_ordenes escrita: ${ordenes.length}${rearmadas ? ` (${rearmadas} rearmadas desde emp_ventas)` : ''} (${seg()})`);
   const productos = await leerProductos(page);
   await escribir(sheets, spreadsheetId, 'emp_productos', ['id', 'nombre', 'link', 'desactivado', 'imagen'], productos);
-  console.log(`Órdenes de los últimos ${DIAS} días: ${ordenes.length} · productos: ${productos.length} (${seg()})`);
+  console.log(`Órdenes desde ${corte.slice(0, 10)}: ${ordenes.length} · productos: ${productos.length} (${seg()})`);
 }
