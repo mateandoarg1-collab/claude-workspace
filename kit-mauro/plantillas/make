@@ -1,0 +1,4 @@
+MAKE_API_TOKEN=
+MAKE_ZONE=us2
+MAKE_BASE_URL=https://us2.make.com/api/v2
+MAKE_ORG_ID=8785967
