@@ -13,9 +13,9 @@ export const dynamic = 'force-dynamic';
 const BASE = 'https://www.mateandoarg.com';
 const EMP = '1Cjh2fKaLQ0srGagMzI4nuJDcmRT386pKnkL7hty6hmI';
 const CORS = { 'access-control-allow-origin': 'https://mateando-local.vercel.app' };
-// Productos fijos arriba de todo en la caja, sin importar cuánto se vendan.
-// 28167819 = Bombilla Pico Loro Acero Pico Dorado: la Santoro común, la que va con todos los mates (pedido de las chicas, 9-dic-2026).
-const ARRIBA = ['28167819'];
+// Productos fijos arriba de todo en la caja, en este orden, sin importar cuánto se vendan (Juampi, 9-dic-2026):
+// bombillas de acero inox Mini y Larga, y después la Pico Loro Acero Pico Dorado (la Santoro común).
+const ARRIBA = ['23022901', '23022911', '28167819'];
 const UA = { 'user-agent': 'Mozilla/5.0 mateando-local' };
 const txt = async (u: string) => (await fetch(u, { headers: UA, cache: 'no-store' })).text();
 const num = (s: string) => Number(s.replace(/[$.\s]/g, '').replace(',', '.'));
@@ -95,8 +95,8 @@ async function obtener() {
   try {
     const [prods, v] = await Promise.all([catalogo(), ventas()]);
     for (const x of prods) { x.vendidos = v.vendidos[x.id ?? ''] ?? 0; x.vendidosLocal = v.local[x.id ?? ''] ?? 0; }
-    const fijo = (x: Prod) => (ARRIBA.includes(x.id ?? '') ? 1 : 0);
-    const productos = prods.filter((x) => x.precio > 0).sort((a, b) => (fijo(b) - fijo(a)) || (b.vendidosLocal! - a.vendidosLocal!) || (b.vendidos! - a.vendidos!) || a.nombre.localeCompare(b.nombre));
+    const fijo = (x: Prod) => { const i = ARRIBA.indexOf(x.id ?? ''); return i < 0 ? ARRIBA.length : i; };
+    const productos = prods.filter((x) => x.precio > 0).sort((a, b) => (fijo(a) - fijo(b)) || (b.vendidosLocal! - a.vendidosLocal!) || (b.vendidos! - a.vendidos!) || a.nombre.localeCompare(b.nombre));
     const cuenta: Record<number, number> = {};
     for (const x of productos) if (x.transferencia) { const d = Math.round((1 - x.transferencia / x.precio) * 100); cuenta[d] = (cuenta[d] ?? 0) + 1; }
     const descTransferencia = Number(Object.entries(cuenta).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0);
