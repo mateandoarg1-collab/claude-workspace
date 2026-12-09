@@ -177,8 +177,9 @@ async function tiktokAPlanilla(desde, hasta) {
   const previas = ((await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: "'tiktok_gasto'!A2:C", valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? []).filter((r) => !nuevos.has(String(r[0])));
   const ahora = new Date().toISOString();
   const todas = [...previas, ...dias.map(([f, g]) => [f, g, ahora])].sort((x, y) => String(x[0]).localeCompare(String(y[0])));
-  await sheets.spreadsheets.values.clear({ spreadsheetId: SPREADSHEET_ID, range: "'tiktok_gasto'!A:C" });
+  // Primero escribe y después borra lo que sobre abajo: si borrara antes, el panel podía leerla vacía.
   await sheets.spreadsheets.values.update({ spreadsheetId: SPREADSHEET_ID, range: "'tiktok_gasto'!A1", valueInputOption: 'RAW', requestBody: { values: [['fecha', 'gasto', 'actualizado'], ...todas] } });
+  await sheets.spreadsheets.values.clear({ spreadsheetId: SPREADSHEET_ID, range: `'tiktok_gasto'!A${todas.length + 2}:C` });
   console.log(`TikTok: ${dias.length} días, $${dias.reduce((t, d) => t + d[1], 0).toLocaleString('es-AR')}`);
 }
 

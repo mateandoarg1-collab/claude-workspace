@@ -14,7 +14,8 @@ async function desdeEscalafy(desde: string, hasta: string) {
     .get({ spreadsheetId: '1Cjh2fKaLQ0srGagMzI4nuJDcmRT386pKnkL7hty6hmI', range: "'tiktok_gasto'!A2:C", valueRenderOption: 'UNFORMATTED_VALUE' })
     .catch(() => null);
   const filas = r?.data.values ?? [];
-  if (!filas.length) return { spend: null, motivo: 'Esperando los primeros datos de TikTok' };
+  // Vacía = el script la está reescribiendo: error (sin cache) para que no quede guardado «Esperando…»
+  if (!filas.length) throw new Error('Esperando los primeros datos de TikTok');
   const ult = filas.reduce((m, f) => (String(f[0]) > m ? String(f[0]) : m), '');
   const spend = filas.filter((f) => String(f[0]) >= desde && String(f[0]) <= hasta).reduce((s, f) => s + (Number(f[1]) || 0), 0);
   return { spend, fuente: `TikTok Ads (datos hasta ${ult})` };
@@ -24,7 +25,13 @@ async function obtener(req: Request) {
   const token = process.env.TIKTOK_ACCESS_TOKEN;
   const cuenta = process.env.TIKTOK_ADVERTISER_ID;
   const periodo = parsePeriodo(new URL(req.url).searchParams.get('periodo'));
-  if (!token || !cuenta) return Response.json(await desdeEscalafy(desdeAR(periodo), hastaAR(periodo)));
+  if (!token || !cuenta) {
+    try {
+      return Response.json(await desdeEscalafy(desdeAR(periodo), hastaAR(periodo)));
+    } catch (e) {
+      return Response.json({ spend: null, motivo: e instanceof Error ? e.message : String(e) }, { status: 503 });
+    }
+  }
   try {
     const q = new URLSearchParams({
       advertiser_id: cuenta,
