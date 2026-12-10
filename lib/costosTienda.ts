@@ -86,21 +86,30 @@ export async function getProductosTienda(manuales: CostoProducto[]): Promise<Pro
 
 // costo null = borrar el costo a mano (vuelve a las reglas). Con desde (YYYY-MM-DD): el costo cambió ese día, las ventas
 // anteriores siguen con el costo de antes. Sin desde: corrige el costo de todas las ventas (borra los cambios anteriores).
+// 10-dic-2026: antes se borraba la pestaña entera y se reescribía; si la lectura fallaba o pasaba justo mientras otro
+// guardado la tenía vacía (las chicas tocando "No es producto" seguido), se perdían todos los costos. Ahora nunca se
+// borra la pestaña: se cambia la fila del producto, se borran sus filas viejas y lo nuevo se agrega al final.
 export async function setCostoTienda(producto: string, costo: number | null, desde = '') {
   const s = sheets();
   const k = normalizar(producto);
-  // con fecha: se suma a los costos anteriores (reemplaza solo uno del mismo día); sin fecha: queda solo este
-  const lista = (await getCostosTienda()).filter((c) => normalizar(c.producto) !== k || (costo != null && desde !== '' && c.desde !== desde));
-  if (costo != null) lista.push({ producto: producto.trim(), costo, actualizado: new Date().toISOString(), desde });
   const meta = await s.spreadsheets.get({ spreadsheetId: SPREADSHEET_ID });
-  const hoja = meta.data.sheets?.find((h) => h.properties?.title === TAB);
-  if (!hoja) await s.spreadsheets.batchUpdate({ spreadsheetId: SPREADSHEET_ID, requestBody: { requests: [{ addSheet: { properties: { title: TAB } } }] } });
-  await s.spreadsheets.values.clear({ spreadsheetId: SPREADSHEET_ID, range: `'${TAB}'!A:D` });
-  await s.spreadsheets.values.update({
-    spreadsheetId: SPREADSHEET_ID,
-    range: `'${TAB}'!A1`,
-    valueInputOption: 'RAW',
-    requestBody: { values: [['producto', 'costo', 'actualizado', 'desde'], ...lista.map((c) => [c.producto, c.costo, c.actualizado, c.desde])] },
-  });
-  return lista;
+  let sheetId = meta.data.sheets?.find((h) => h.properties?.title === TAB)?.properties?.sheetId;
+  if (sheetId == null) {
+    const r = await s.spreadsheets.batchUpdate({ spreadsheetId: SPREADSHEET_ID, requestBody: { requests: [{ addSheet: { properties: { title: TAB } } }] } });
+    sheetId = r.data.replies?.[0]?.addSheet?.properties?.sheetId ?? 0;
+    await s.spreadsheets.values.update({ spreadsheetId: SPREADSHEET_ID, range: `'${TAB}'!A1`, valueInputOption: 'RAW', requestBody: { values: [['producto', 'costo', 'actualizado', 'desde']] } });
+  }
+  // lectura sin .catch: si falla, no se escribe nada
+  const filas = (await s.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: `'${TAB}'!A2:D`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [];
+  // filas de este producto que se reemplazan (con fecha: solo la del mismo día; sin fecha o al borrar: todas)
+  const fuera = filas.map((f, i) => ({ f, fila: i + 2 })).filter(({ f }) => normalizar(String(f[0] ?? '')) === k && (costo == null || desde === '' || String(f[3] ?? '').slice(0, 10) === desde));
+  const nueva = costo != null ? [producto.trim(), costo, new Date().toISOString(), desde] : null;
+  const [primera, ...resto] = fuera;
+  if (nueva && primera) await s.spreadsheets.values.update({ spreadsheetId: SPREADSHEET_ID, range: `'${TAB}'!A${primera.fila}:D${primera.fila}`, valueInputOption: 'RAW', requestBody: { values: [nueva] } });
+  else if (nueva) await s.spreadsheets.values.append({ spreadsheetId: SPREADSHEET_ID, range: `'${TAB}'!A:D`, valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS', requestBody: { values: [nueva] } });
+  const vaciar = nueva ? resto : fuera;
+  // se borran las filas (de abajo para arriba) en vez de vaciarlas: con huecos, "append" puede escribir en el medio
+  if (vaciar.length) await s.spreadsheets.batchUpdate({ spreadsheetId: SPREADSHEET_ID, requestBody: { requests: vaciar.map((x) => x.fila).sort((a, b) => b - a)
+    .map((fila) => ({ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: fila - 1, endIndex: fila } } })) } });
+  return getCostosTienda();
 }
