@@ -26,6 +26,10 @@ probó Hetzner manteniendo la sesión para que GitHub Actions leyera Métricas; 
   `scripts/tienda-rentabilidad.mjs` con las claves en `/root/mateando/claves` (`.mercadopago`, `.meta-ads`,
   `.mateando-oauth.json`, `.mateando-gads-token.json`, las copió Juampi; `.mateando-credentials.json` → `../sa.json`).
   Antes corría en launchd de la Mac (`com.mateando.tienda-rentabilidad`, ahora desactivado).
+- Seguimiento Andreani (`/envios`, desde 11-dic-2026): `scripts/servidor/andreani-seguimiento.py` a los 15 y 45 →
+  `/var/log/andreani-seguimiento.log`. Lee las ventas con etiqueta de Andreani de la base de la app de despacho
+  (`/root/despacho/app/despachos.db`), consulta las trazas con `andreani_api.py` de esa app (clave en `/root/.andreani-api`,
+  no sale del servidor) y escribe la pestaña `andreani` de la planilla de emp_ventas (sin datos personales).
 - CPA máximo de Meta (`/anuncios/rendimiento`): a los 12 y 42 hace POST a `/api/anuncios/cpa-max/control`, que pausa
   los anuncios con CPA mayor al máximo de su cuenta (o que gastaron más que eso sin ventas) → `/var/log/cpa-max.log`.
 - Presupuesto por ROAS (`/anuncios/presupuesto`): a las 10:00 hace POST a `/api/anuncios/presupuesto/control`, que sube o baja

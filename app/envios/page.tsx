@@ -9,8 +9,8 @@ const ETAPAS: Record<Etapa, { label: string; color: string }> = {
   preparar: { label: 'Para preparar', color: 'bg-amber-500/15 text-amber-300 border-amber-500/40' },
   etiqueta: { label: 'Etiqueta hecha', color: 'bg-yellow-500/15 text-yellow-200 border-yellow-500/40' },
   embalado: { label: 'Embalado', color: 'bg-lime-500/15 text-lime-300 border-lime-500/40' },
-  retirado: { label: 'Retirado por OCA', color: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40' },
-  en_oca: { label: 'En OCA', color: 'bg-sky-500/15 text-sky-300 border-sky-500/40' },
+  retirado: { label: 'Retirado por el correo', color: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40' },
+  en_oca: { label: 'En el correo', color: 'bg-sky-500/15 text-sky-300 border-sky-500/40' },
   en_viaje: { label: 'En viaje', color: 'bg-sky-500/15 text-sky-300 border-sky-500/40' },
   en_destino: { label: 'En centro de destino', color: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/40' },
   en_reparto: { label: 'En reparto', color: 'bg-violet-500/15 text-violet-300 border-violet-500/40' },
@@ -61,15 +61,18 @@ function Fila({ o }: { o: OrdenEnvio }) {
             <ul className="space-y-0.5 text-slate-300">{o.productos.map((p, i) => <li key={i}>{p}</li>)}</ul>
           </div>
           <div>
-            {o.paquetes.length === 0 && <div className="text-slate-400">Sin envío de OCA asociado.</div>}
+            {o.paquetes.length === 0 && <div className="text-slate-400">Sin envío asociado todavía.</div>}
             {o.paquetes.map((p) => (
               <div key={p.numero} className="mb-3">
                 <div className="text-xs uppercase tracking-wide text-slate-500 mb-1">
-                  OCA <span className="select-all tabular-nums normal-case text-slate-300">{p.numero}</span>
+                  {p.correo} <span className="select-all tabular-nums normal-case text-slate-300">{p.numero}</span>
+                  {p.seguimiento && (
+                    <a href={p.seguimiento} target="_blank" rel="noreferrer" className="ml-2 normal-case text-emerald-400 hover:underline">ver en {p.correo} ↗</a>
+                  )}
                 </div>
                 {p.embalado && <div className="text-lime-300 text-xs mb-1">📦 Embalado{p.embalado.quien && ` por ${p.embalado.quien}`} · {cuando(p.embalado.fecha)}</div>}
                 {p.eventos.length === 0 ? (
-                  <div className="text-slate-400">Etiqueta hecha, OCA todavía no la retiró.</div>
+                  <div className="text-slate-400">Etiqueta hecha, {p.correo} todavía no la retiró.</div>
                 ) : (
                   <ol className="border-l border-slate-700 ml-1 space-y-1.5">
                     {[...p.eventos].reverse().map((ev, i) => (
@@ -131,7 +134,7 @@ export default function Envios() {
       <AppHeader title="Envíos" subtitle={data ? `Tienda online · últimos 3 días · actualizado ${cuando(data.actualizado)}` : 'Tienda online · últimos 3 días'} width="7xl" />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-4">
         {error && <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-red-200">{error}</div>}
-        {!data && !error && <div className="text-slate-400">Cargando órdenes y seguimiento de OCA…</div>}
+        {!data && !error && <div className="text-slate-400">Cargando órdenes y seguimiento de OCA y Andreani…</div>}
         {data && (
           <>
             <div className="flex gap-2 overflow-x-auto pb-1">
@@ -142,7 +145,7 @@ export default function Envios() {
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar por N° de orden, N° de OCA o ciudad"
+              placeholder="Buscar por N° de orden, N° de envío o ciudad"
               className="w-full sm:w-96 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm placeholder:text-slate-500 focus:border-emerald-500 outline-none"
             />
             <ul className="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden">
