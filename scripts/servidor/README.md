@@ -30,6 +30,9 @@ probó Hetzner manteniendo la sesión para que GitHub Actions leyera Métricas; 
   `/var/log/andreani-seguimiento.log`. Lee las ventas con etiqueta de Andreani de la base de la app de despacho
   (`/root/despacho/app/despachos.db`), consulta las trazas con `andreani_api.py` de esa app (clave en `/root/.andreani-api`,
   no sale del servidor) y escribe la pestaña `andreani` de la planilla de emp_ventas (sin datos personales).
+  Desde 14-dic además: si Andreani ya escaneó el paquete y nadie tocó ✅ Enviado, lo marca Enviado ("Andreani (auto)") y
+  `pasar_empretienda.py` lo pasa a Empretienda; si lo marcaron Enviado y Andreani no lo retiró a las 18 h del día hábil
+  del retiro, cartel en la app de despacho (`/root/despacho/andreani-alertas.json`) + mail con `avisar.py`.
 - CPA máximo de Meta (`/anuncios/rendimiento`): a los 12 y 42 hace POST a `/api/anuncios/cpa-max/control`, que pausa
   los anuncios con CPA mayor al máximo de su cuenta (o que gastaron más que eso sin ventas) → `/var/log/cpa-max.log`.
 - Presupuesto por ROAS (`/anuncios/presupuesto`): a las 10:00 hace POST a `/api/anuncios/presupuesto/control`, que sube o baja
