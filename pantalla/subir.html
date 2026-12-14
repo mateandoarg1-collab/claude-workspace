@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pantalla MDP · Subir videos</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,Helvetica,Arial,sans-serif;background:#0f1410;color:#e8efe6;padding:20px;max-width:640px;margin:auto}
+h1{font-size:22px;margin-bottom:4px}
+.sub{color:#8fa38a;font-size:14px;margin-bottom:20px}
+.card{background:#18201a;border:1px solid #26332a;border-radius:14px;padding:16px;margin-bottom:16px}
+input[type=password]{width:100%;padding:14px;font-size:20px;border-radius:10px;border:1px solid #33443a;background:#0f1410;color:#fff;letter-spacing:.3em;text-align:center}
+button,.btn{display:block;width:100%;padding:16px;font-size:17px;font-weight:600;border:0;border-radius:12px;background:#10b981;color:#04120c;cursor:pointer;text-align:center}
+button:disabled{opacity:.5}
+.item{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #26332a}
+.item:first-child{border-top:0}
+.item video,.item img{width:96px;height:54px;object-fit:cover;border-radius:6px;background:#000;flex-shrink:0}
+.item .n{flex:1;font-size:14px;word-break:break-all}
+.item .n small{display:block;color:#8fa38a}
+.borrar{width:auto;padding:8px 12px;font-size:14px;background:#3a1d1d;color:#ffb4b4}
+.prog{height:8px;background:#26332a;border-radius:4px;overflow:hidden;margin-top:10px;display:none}
+.prog div{height:100%;width:0;background:#10b981;transition:width .2s}
+#msg{margin-top:10px;font-size:14px;color:#8fa38a;min-height:18px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<h1>Pantalla del local MDP</h1>
+<div class="sub">Lo que subas acá se pasa en la tele, en loop, en este orden.</div>
+
+<div id="login" class="card">
+  <p style="margin-bottom:10px">PIN</p>
+  <input id="pin" type="password" inputmode="numeric" maxlength="8">
+  <button style="margin-top:12px" onclick="entrar()">Entrar</button>
+  <div id="lmsg" style="margin-top:8px;color:#ffb4b4;font-size:14px"></div>
+</div>
+
+<div id="app" class="hidden">
+  <div class="card">
+    <label class="btn" for="file">+ Subir videos</label>
+    <input id="file" type="file" accept="video/*,image/*" multiple class="hidden">
+    <div class="prog" id="prog"><div></div></div>
+    <div id="msg"></div>
+  </div>
+  <div class="card">
+    <div style="font-weight:600;margin-bottom:6px">En la pantalla ahora (<span id="cant">0</span>)</div>
+    <div id="lista"></div>
+  </div>
+</div>
+
+<script type="module">
+import { upload } from 'https://esm.sh/@vercel/blob@2.9.0/client';
+const $ = id => document.getElementById(id);
+let PIN = localStorage.getItem('pantallaPin') || '';
+
+window.entrar = async () => {
+  const p = $('pin').value.trim();
+  const r = await fetch('/api/pin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: p }) });
+  if (!r.ok) { $('lmsg').textContent = 'PIN incorrecto'; return; }
+  PIN = p; localStorage.setItem('pantallaPin', p); mostrar();
+};
+async function mostrar() { $('login').classList.add('hidden'); $('app').classList.remove('hidden'); listar(); }
+
+async function listar() {
+  const l = await (await fetch('/api/list', { cache: 'no-store' })).json();
+  $('cant').textContent = l.length;
+  $('lista').innerHTML = l.length ? '' : '<div style="color:#8fa38a;font-size:14px">Todavía no hay nada. Subí el primer video.</div>';
+  for (const v of l) {
+    const img = /\.(jpe?g|png|webp|gif)$/i.test(v.nombre);
+    const d = document.createElement('div'); d.className = 'item';
+    d.innerHTML = `${img ? `<img src="${v.url}">` : `<video src="${v.url}#t=1" muted preload="metadata"></video>`}
+      <div class="n">${v.nombre.replace(/-[A-Za-z0-9]{20,}(\.\w+)$/, '$1')}<small>${(v.peso/1048576).toFixed(1)} MB · ${new Date(v.fecha).toLocaleDateString('es-AR')}</small></div>
+      <button class="borrar">Sacar</button>`;
+    d.querySelector('.borrar').onclick = async () => {
+      if (!confirm('¿Sacar este video de la pantalla?')) return;
+      await fetch('/api/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: PIN, url: v.url }) });
+      listar();
+    };
+    $('lista').appendChild(d);
+  }
+}
+
+$('file').onchange = async e => {
+  const files = [...e.target.files]; if (!files.length) return;
+  const bar = $('prog'), fill = bar.firstElementChild; bar.style.display = 'block';
+  for (const [k, f] of files.entries()) {
+    $('msg').textContent = `Subiendo ${k + 1} de ${files.length}: ${f.name}`;
+    try {
+      await upload('videos/' + f.name, f, { access: 'public', handleUploadUrl: '/api/upload', clientPayload: PIN, multipart: f.size > 50e6,
+        onUploadProgress: p => fill.style.width = p.percentage + '%' });
+    } catch (err) {
+      $('msg').textContent = 'Error: ' + err.message;
+      if (/PIN/.test(err.message)) { localStorage.removeItem('pantallaPin'); location.reload(); }
+      return;
+    }
+  }
+  fill.style.width = '0'; bar.style.display = 'none';
+  $('msg').textContent = '✅ Listo. La tele lo toma al terminar la vuelta actual.';
+  e.target.value = ''; listar();
+};
+
+if (PIN) {
+  const r = await fetch('/api/pin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: PIN }) });
+  if (r.ok) mostrar(); else localStorage.removeItem('pantallaPin');
+}
+</script>
+</body>
+</html>

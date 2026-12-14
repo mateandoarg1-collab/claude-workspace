@@ -3,56 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mateando · Pantalla Güemes</title>
+<title>Pantalla MDP</title>
 <style>
-*{margin:0;padding:0;box-sizing:border-box}
-html,body{width:100%;height:100%;overflow:hidden;background:#1f2a1c;font-family:Georgia,"Times New Roman",serif;color:#f6efe2;cursor:none}
-.slide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:5vmin;padding:6vmin;opacity:0;transition:opacity 1.2s ease}
-.slide.on{opacity:1}
-.marca{font-size:13vmin;letter-spacing:.08em;font-weight:700}
-.sub{font-size:4.2vmin;opacity:.85;margin-top:2vmin;font-family:Helvetica,Arial,sans-serif;letter-spacing:.04em}
-.foto{width:58vmin;height:58vmin;border-radius:3vmin;background:#fff center/contain no-repeat;flex-shrink:0;box-shadow:0 2vmin 6vmin rgba(0,0,0,.4)}
-.txt{max-width:70vmin}
-.tag{display:inline-block;background:#c9a25a;color:#1f2a1c;font:700 2.8vmin Helvetica,Arial,sans-serif;padding:1vmin 2.4vmin;border-radius:10vmin;letter-spacing:.06em;margin-bottom:3vmin}
-.nombre{font-size:7vmin;line-height:1.1}
-.qrs{display:flex;gap:7vmin}
-.qr{text-align:center;font:3.2vmin Helvetica,Arial,sans-serif}
-.qr img{width:34vmin;height:34vmin;background:#fff;padding:2vmin;border-radius:2vmin;display:block;margin-bottom:2vmin}
-.centro{flex-direction:column;text-align:center}
-@media (orientation:portrait){.slide:not(.centro){flex-direction:column;text-align:center}.foto{width:70vmin;height:70vmin}.qrs{flex-direction:column;gap:5vmin}}
-.pie{position:absolute;bottom:3vmin;width:100%;text-align:center;font:2.6vmin Helvetica,Arial,sans-serif;opacity:.6;letter-spacing:.1em}
+*{margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;cursor:none}
+video,img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 </style>
 </head>
 <body>
-<div id="s"></div>
-<div class="pie">MATEANDO · TIENDA DE MATES · GÜEMES, MAR DEL PLATA</div>
 <script>
-// Para cambiar lo que se ve: editar esta lista (cada item = una placa, 8 segundos)
-const SEG = 8;
-const IMG = id => `https://http2.mlstatic.com/${id}`;
-const placas = [
-  {tipo:'marca', titulo:'MATEANDO', sub:'Mates artesanales · Bombillas · Accesorios'},
-  {tipo:'prod', tag:'EL MÁS ELEGIDO', nombre:'Mate Camionero de Algarrobo + Bombilla Pico de Loro', img:IMG('D_802324-MLA111980110196_062026-O.jpg')},
-  {tipo:'prod', tag:'PREMIUM', nombre:'Mate Torpedo Uruguayo', img:IMG('D_839641-MLA100554537522_122025-O.webp')},
-  {tipo:'prod', tag:'ACERO INOXIDABLE', nombre:'Bombilla Pico de Loro con filtro pala', img:IMG('D_651442-MLA114192385114_082026-O.webp')},
-  {tipo:'prod', tag:'CLÁSICO', nombre:'Mate Camionero Algarrobo Encerado', img:IMG('D_753435-MLA100584911912_122025-O.webp')},
-  {tipo:'prod', tag:'CUERO LEGÍTIMO', nombre:'Portamate para el auto', img:IMG('D_612257-MLA83261642292_042025-O.jpg')},
-  {tipo:'qr'},
-];
-const QR = u => `https://api.qrserver.com/v1/create-qr-code/?size=500x500&margin=0&data=${encodeURIComponent(u)}`;
-const s = document.getElementById('s');
-s.innerHTML = placas.map(p => {
-  if (p.tipo==='marca') return `<div class="slide centro"><div class="marca">${p.titulo}</div><div class="sub">${p.sub}</div></div>`;
-  if (p.tipo==='qr') return `<div class="slide centro"><div class="qrs">
-    <div class="qr"><img src="${QR('https://www.mateandoarg.com')}">Comprá online<br><b>mateandoarg.com</b></div>
-    <div class="qr"><img src="${QR('https://www.instagram.com/mateandoarg')}">Seguinos<br><b>@mateandoarg</b></div></div></div>`;
-  return `<div class="slide"><div class="foto" style="background-image:url('${p.img}')"></div><div class="txt"><div class="tag">${p.tag}</div><div class="nombre">${p.nombre}</div></div></div>`;
-}).join('');
-const els = [...s.children]; let i = 0;
-els[0].classList.add('on');
-setInterval(() => { els[i].classList.remove('on'); i = (i+1) % els.length; els[i].classList.add('on'); }, SEG*1000);
-// Recarga cada 1 h para tomar cambios publicados
-setTimeout(() => location.reload(), 3600*1000);
+// Reproductor de la pantalla del local MDP: pasa en loop lo que Nacho sube en /subir
+const FOTO_SEG = 10;
+let lista = [], i = -1, el = null;
+async function cargar() {
+  try { const r = await fetch('/api/list', { cache: 'no-store' }); if (r.ok) lista = await r.json(); } catch (e) {}
+}
+function siguiente() {
+  if (!lista.length) { setTimeout(async () => { await cargar(); siguiente(); }, 30000); return; }
+  i = (i + 1) % lista.length;
+  const item = lista[i];
+  const esVideo = !/\.(jpe?g|png|webp|gif)$/i.test(item.nombre);
+  const nuevo = document.createElement(esVideo ? 'video' : 'img');
+  nuevo.src = item.url;
+  if (esVideo) {
+    nuevo.muted = true; nuevo.autoplay = true; nuevo.playsInline = true;
+    nuevo.onended = siguiente; nuevo.onerror = siguiente;
+  } else { nuevo.onerror = siguiente; setTimeout(siguiente, FOTO_SEG * 1000); }
+  document.body.appendChild(nuevo);
+  if (el) el.remove();
+  el = nuevo;
+  if (esVideo) nuevo.play().catch(() => {});
+  if (i === lista.length - 1) cargar(); // al terminar la vuelta, toma lo nuevo
+}
+cargar().then(siguiente);
+setTimeout(() => location.reload(), 6 * 3600 * 1000);
 </script>
 </body>
 </html>
