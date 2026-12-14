@@ -81,6 +81,11 @@ function etapaOca(e: Evento): Etapa {
 // Estado de Andreani → etapa (textos de GET /v2/envios/{n}/trazas: "Traduccion" + código "Estado"). Los que no se
 // reconocen quedan "En el correo" con el texto de Andreani a la vista.
 function etapaAndreani(e: Evento): Etapa {
+  // El texto "ENVIO INGRESADO AL SISTEMA" sale igual con etiqueta recién hecha ("Pendiente de ingreso") y con el paquete
+  // ya recibido en una sucursal ("Ingreso al circuito operativo"): manda el código (visto 11/14-dic-2026).
+  const cod = (e.codigo ?? '').toLowerCase();
+  if (cod === 'pendiente de ingreso') return 'etiqueta';
+  if (cod === 'ingreso al circuito operativo') return 'retirado';
   const s = `${e.estado} ${e.codigo ?? ''}`;
   if (/no entregad|notdelivered|devuel|devoluc|siniestr|rechaz|extravi|inexistente|ausente|retenid|incidencia|returned/i.test(s)) return 'problema';
   if (/entregad|delivered/i.test(s)) return 'entregado';
