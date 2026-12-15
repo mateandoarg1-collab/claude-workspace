@@ -7,35 +7,90 @@
 <style>
 *{margin:0;padding:0}
 html,body{width:100%;height:100%;background:#000;overflow:hidden;cursor:none}
-video,img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+video,img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;opacity:0}
+.on{opacity:1;z-index:2}
 </style>
 </head>
 <body>
 <script>
-// Reproductor de la pantalla del local MDP: pasa en loop lo que Nacho sube en /subir
+// Reproductor de la pantalla del local MDP: pasa en loop lo que Nacho sube en /subir.
+// Sin cortes: cada video se DESCARGA COMPLETO a memoria antes de pasarlo (nunca espera datos),
+// el siguiente se descarga mientras pasa el actual y arranca justo antes de que termine.
+// Si el siguiente todavía no bajó, el actual vuelve a empezar en vez de congelarse.
 const FOTO_SEG = 10;
-let lista = [], i = -1, el = null;
+const ANTICIPO = 0.25;
+let lista = [], idx = -1;
+let actual = null, proximo = null; // proximo = Promise<{el,item,url}>
+
+const esFoto = n => /\.(jpe?g|png|webp|gif)$/i.test(n);
+
 async function cargar() {
   try { const r = await fetch('/api/list', { cache: 'no-store' }); if (r.ok) lista = await r.json(); } catch (e) {}
 }
-function siguiente() {
-  if (!lista.length) { setTimeout(async () => { await cargar(); siguiente(); }, 30000); return; }
-  i = (i + 1) % lista.length;
-  const item = lista[i];
-  const esVideo = !/\.(jpe?g|png|webp|gif)$/i.test(item.nombre);
-  const nuevo = document.createElement(esVideo ? 'video' : 'img');
-  nuevo.src = item.url;
-  if (esVideo) {
-    nuevo.muted = true; nuevo.autoplay = true; nuevo.playsInline = true;
-    nuevo.onended = siguiente; nuevo.onerror = siguiente;
-  } else { nuevo.onerror = siguiente; setTimeout(siguiente, FOTO_SEG * 1000); }
-  document.body.appendChild(nuevo);
-  if (el) el.remove();
-  el = nuevo;
-  if (esVideo) nuevo.play().catch(() => {});
-  if (i === lista.length - 1) cargar(); // al terminar la vuelta, toma lo nuevo
+
+async function preparar(item) {
+  const blob = await (await fetch(item.url)).blob();
+  const url = URL.createObjectURL(blob);
+  const foto = esFoto(item.nombre);
+  const el = document.createElement(foto ? 'img' : 'video');
+  if (!foto) { el.muted = true; el.playsInline = true; el.preload = 'auto'; }
+  el.src = url;
+  document.body.appendChild(el);
+  await new Promise(res => {
+    if (foto) { el.onload = res; el.onerror = res; }
+    else { el.oncanplaythrough = res; el.onerror = res; el.load(); }
+  });
+  return { el, item, url };
 }
-cargar().then(siguiente);
+
+function encolarProximo() {
+  if (!lista.length) return;
+  idx = (idx + 1) % lista.length;
+  if (idx === 0) cargar();
+  const item = lista[idx];
+  let listo = null;
+  const p = preparar(item).catch(() => null);
+  p.then(v => { listo = v; });
+  proximo = { p, get listo() { return listo; } };
+}
+
+function quitar(v) { if (!v) return; v.el.remove(); URL.revokeObjectURL(v.url); }
+
+function mostrar(v) {
+  const viejo = actual;
+  actual = v;
+  const visible = () => {
+    v.el.classList.add('on');
+    if (viejo) setTimeout(() => quitar(viejo), 300);
+    encolarProximo();
+  };
+  if (v.el.tagName === 'VIDEO') {
+    let cambiando = false;
+    const intentar = () => {
+      if (cambiando) return;
+      if (proximo && proximo.listo) { cambiando = true; avanzar(); }
+      else { v.el.currentTime = 0; v.el.play().catch(() => {}); } // el siguiente no bajó: repite sin congelar
+    };
+    v.el.ontimeupdate = () => { if (v.el.duration && v.el.duration - v.el.currentTime < ANTICIPO) intentar(); };
+    v.el.onended = intentar;
+    v.el.addEventListener('playing', visible, { once: true });
+    v.el.play().catch(() => { cambiando = true; avanzar(); });
+  } else {
+    visible();
+    setTimeout(function esperar() { if (proximo && !proximo.listo) return setTimeout(esperar, 500); avanzar(); }, FOTO_SEG * 1000);
+  }
+}
+
+async function avanzar() {
+  if (!proximo) encolarProximo();
+  if (!proximo) { await new Promise(r => setTimeout(r, 30000)); await cargar(); return avanzar(); }
+  const q = proximo; proximo = null;
+  const v = await q.p;
+  if (!v) return avanzar(); // falló la descarga: salta al siguiente
+  mostrar(v);
+}
+
+cargar().then(() => { if (!lista.length) return setTimeout(() => location.reload(), 30000); avanzar(); });
 setTimeout(() => location.reload(), 6 * 3600 * 1000);
 </script>
 </body>
