@@ -90,6 +90,9 @@ async function avanzar() {
   mostrar(v);
 }
 
+// Guarda página y videos en la tele para que sigan pasando sin WiFi (ver sw.js)
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
 cargar().then(() => { if (!lista.length) return setTimeout(() => location.reload(), 30000); avanzar(); });
 setTimeout(() => location.reload(), 6 * 3600 * 1000);
 </script>
