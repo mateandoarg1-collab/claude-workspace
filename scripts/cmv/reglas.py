@@ -30,6 +30,12 @@ KIT_T1 = {'ROSA': 'TER-MAT-5002', 'BEIGE': 'TER-MAT-5004', 'NEGRO': 'TER-MAT-500
 KIT_T7 = {'ROSA': 'TER-MAT-5006', 'BEIGE': 'TER-MAT-5008', 'NEGRO': 'TER-MAT-5005', 'BLANCO': 'TER-MAT-5007'}
 def _kc(t): return re.search(r'MATE (ROSA|BEIGE|NEGRO|BLANCO)', t).group(1)
 REGLAS = [
+    # Box Navideños (16-dic-2026, Juampi): caja de regalo + mate + bombilla pico loro acero (la bolsa de regalo va por
+    # la opción «BOLSA DE REGALO: SI»). Imperial Madera sin «encerada» = rústico. Ranchero rosa = el rosa nuevo (2021).
+    (r'^BOX NAVIDE.O MATE RANCHERO BLANCO', lambda t: R('MATE-MAD-2003', BOMB, CAJA), 'ok'),
+    (r'^BOX NAVIDE.O MATE RANCHERO ROS', lambda t: R('MATE-MAD-2021', BOMB, CAJA), 'ok'),
+    (r'^BOX NAVIDE.O MATE IMPERIAL MADERA ENCERAD', lambda t: R('MATE-MAD-2010', BOMB, CAJA), 'ok'),
+    (r'^BOX NAVIDE.O MATE IMPERIAL MADERA', lambda t: R('MATE-MAD-2008', BOMB, CAJA), 'ok'),
     # --- octubre 2026 (publicaciones nuevas, definidas con JP el 21-oct) ---
     (r'^NUEVO! MATE RANCHERO ROS', lambda t: R('MATE-MAD-2021'), 'ok'),
     (r'^BOX MAM. [1-4] - MATE RANCHERO BLANCO|^BOX MAM. 2', lambda t: R('MATE-MAD-2003', BOMB), 'ok'),
