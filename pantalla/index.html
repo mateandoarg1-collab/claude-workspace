@@ -74,6 +74,8 @@ function mostrar(v) {
     v.el.ontimeupdate = () => { if (v.el.duration && v.el.duration - v.el.currentTime < ANTICIPO) intentar(); };
     v.el.onended = intentar;
     v.el.addEventListener('playing', visible, { once: true });
+    // Si en 8 s no arrancó (formato que la tele no lee), salta al siguiente en vez de congelarse
+    setTimeout(() => { if (!cambiando && (v.el.paused || v.el.currentTime === 0)) { cambiando = true; avanzar(); } }, 8000);
     v.el.play().catch(() => { cambiando = true; avanzar(); });
   } else {
     visible();
@@ -89,6 +91,19 @@ async function avanzar() {
   if (!v) return avanzar(); // falló la descarga: salta al siguiente
   mostrar(v);
 }
+
+// Diagnóstico: cada 15 s manda el estado al servidor (se ve con `vercel logs`)
+const errores = [];
+window.onerror = (m) => errores.push(String(m).slice(0, 200));
+function reportar(extra) {
+  const v = actual && actual.el;
+  const d = { extra, n: lista.length, idx, sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller), caches: 'caches' in window,
+    actual: v ? { src: actual.item.nombre.slice(0, 30), t: v.currentTime && v.currentTime.toFixed(1), dur: v.duration, paused: v.paused, rs: v.readyState, err: v.error && v.error.code } : null,
+    proxListo: !!(proximo && proximo.listo), errores: errores.splice(0) };
+  fetch('/api/log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) }).catch(() => {});
+}
+setInterval(reportar, 15000);
+reportar('inicio');
 
 // Guarda página y videos en la tele para que sigan pasando sin WiFi (ver sw.js)
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

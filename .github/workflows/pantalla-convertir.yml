@@ -1,0 +1,22 @@
+name: Pantalla MDP - convertir videos a H.264
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+concurrency: pantalla-convertir
+jobs:
+  convertir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: pantalla
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: npm ci --silent
+      - run: node scripts/convertir.mjs
+        env:
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.PANTALLA_BLOB_TOKEN }}
