@@ -29,7 +29,12 @@ async function cargar() {
 }
 
 async function preparar(item) {
-  const blob = await (await fetch(item.url)).blob();
+  return Promise.race([prepararSinLimite(item), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 90000))]);
+}
+async function prepararSinLimite(item) {
+  const r = await fetch(item.url);
+  if (!r.ok) { cargar(); throw new Error('no existe ' + r.status); } // lo reemplazaron o borraron: refresca la lista
+  const blob = await r.blob();
   const url = URL.createObjectURL(blob);
   const foto = esFoto(item.nombre);
   const el = document.createElement(foto ? 'img' : 'video');
@@ -38,7 +43,7 @@ async function preparar(item) {
   document.body.appendChild(el);
   await new Promise(res => {
     if (foto) { el.onload = res; el.onerror = res; }
-    else { el.oncanplaythrough = res; el.onerror = res; el.load(); }
+    else { el.oncanplaythrough = res; el.onerror = () => { el.remove(); res(); }; el.load(); }
   });
   return { el, item, url };
 }
