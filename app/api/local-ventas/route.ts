@@ -2,7 +2,7 @@ import { google } from 'googleapis';
 import { getAuth } from '@/lib/sheets';
 import { agregarMovimiento } from '@/lib/localEfectivo';
 import { getPagosLocal, getSucursalesMP } from '@/lib/mercadopago';
-import { nroTxt, sucursalDe, type Sucursal } from '@/lib/localSucursal';
+import { nroTxt, siguienteNroSuc, sucursalDe, type Sucursal } from '@/lib/localSucursal';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +20,7 @@ function sinPermiso(req: Request) {
   return Response.json({ error: 'Clave incorrecta' }, { status: 401, headers: CORS });
 }
 const sheets = () => google.sheets({ version: 'v4', auth: getAuth() });
-const filas = async () => (await sheets().spreadsheets.values.get({ spreadsheetId: ID, range: `'${HOJA}'!A2:V`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [];
+const filas = async () => (await sheets().spreadsheets.values.get({ spreadsheetId: ID, range: `'${HOJA}'!A2:W`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [];
 const n = (x: unknown) => Math.round(Number(x) || 0);
 // Partes del pago (col R, JSON): [{medio, pesos, cotiz?, monto?}]. Ventas viejas sin R: una sola parte con el total.
 type Parte = { medio: string; pesos: number; cotiz?: number; monto?: number };
@@ -87,7 +87,7 @@ export async function GET(req: Request) {
       let items = []; try { items = JSON.parse(f[15] || '[]'); } catch {}
       return { nro: n(f[0]), fecha: f[1], dia: f[2], hora: f[3], cajera: f[4], medio: f[5], sub: n(f[6]), dTransf: n(f[7]), conDesc: n(f[8]),
         d: Number(f[9]) || 0, total: n(f[10]), unidades: n(f[11]), com: f[13] ?? '', estado: f[14] || 'ok', mp: f[16] ?? '', pagos: leerPagos(f), items,
-        sucursal: sucursalDe(f[20]), nroTxt: nroTxt(f[0], f[20]), factura: (() => { try { return f[19] ? JSON.parse(f[19]) : null; } catch { return null; } })() };
+        sucursal: sucursalDe(f[20]), nroTxt: nroTxt(f[0], f[20], f[22]), factura: (() => { try { return f[19] ? JSON.parse(f[19]) : null; } catch { return null; } })() };
     }).reverse();
     return Response.json({ ventas, mpError }, { headers: { ...CORS, 'cache-control': 'no-store' } });
   } catch (e) {
@@ -106,7 +106,7 @@ export async function POST(req: Request) {
       if (v[i][14] === 'anulada') return Response.json({ ok: true }, { headers: CORS });
       await sheets().spreadsheets.values.update({ spreadsheetId: ID, range: `'${HOJA}'!O${i + 2}`, valueInputOption: 'RAW', requestBody: { values: [['anulada']] } });
       // si fue en efectivo, sale la plata de la caja (contramovimiento en Movimientos)
-      await moverEfectivo(leerPagos(v[i]), 'Egreso', `Anulación pedido N° ${nroTxt(n(b.anular), v[i][20])}`, sucursalDe(v[i][20]));
+      await moverEfectivo(leerPagos(v[i]), 'Egreso', `Anulación pedido N° ${nroTxt(n(b.anular), v[i][20], v[i][22])}`, sucursalDe(v[i][20]));
       return Response.json({ ok: true }, { headers: CORS });
     }
     // Editar un pedido ya cobrado: se cambian productos, quién cobró y comentario. El total y los pagos quedan como se
@@ -136,10 +136,11 @@ export async function POST(req: Request) {
     const offlineId = txt(b.offlineId, 60);
     if (offlineId) {
       const ya = v.find((f) => String(f[21] ?? '') === offlineId);
-      if (ya) return Response.json({ ok: true, repetida: true, nro: n(ya[0]), nroTxt: nroTxt(ya[0], ya[20]), sucursal: sucursalDe(ya[20]), dia: ya[2], hora: ya[3] }, { headers: CORS });
+      if (ya) return Response.json({ ok: true, repetida: true, nro: n(ya[0]), nroTxt: nroTxt(ya[0], ya[20], ya[22]), sucursal: sucursalDe(ya[20]), dia: ya[2], hora: ya[3] }, { headers: CORS });
     }
     const nro = Math.max(0, ...v.map((f) => n(f[0]))) + 1; // uno solo para las dos sucursales: nunca se repite
     const suc = sucursalDe(b.sucursal);
+    const nroSuc = siguienteNroSuc(v, suc); // N° que se muestra (M1, M2… / P905…), propio de cada sucursal
     const pagos: Parte[] = (Array.isArray(b.pagos) && b.pagos.length ? b.pagos : [{ medio: b.medio, pesos: b.total }]).slice(0, 4).map((p: Record<string, unknown>) => ({
       medio: txt(p.medio, 20), pesos: n(p.pesos), ...(p.cotiz ? { cotiz: Number(p.cotiz) || 0, monto: Math.round((Number(p.monto) || 0) * 100) / 100 } : {}) }));
     // Hora de la venta: la de ahora, o la real si es una venta hecha sin internet (hasta 10 días atrás, nunca a futuro).
@@ -150,16 +151,16 @@ export async function POST(req: Request) {
     const fila = [nro, ahora.toISOString().slice(0, 16).replace('T', ' '), dia, hora, txt(b.cajera, 40), txt(b.medio, 30), n(b.sub), n(b.dTransf),
       n(b.conDesc), Number(b.d) || 0, n(b.total), items.reduce((s: number, i: { cant: number }) => s + i.cant, 0),
       items.map((i: { cant: number; nombre: string }) => `${i.cant}x ${i.nombre}`).join(' | '), txt(b.com, 300), 'ok', JSON.stringify(items), '', JSON.stringify(pagos),
-      '', '', suc, offlineId]; // S mail y T factura vacíos; U sucursal (una caja vieja que no la manda = Palermo); V id sin internet
-    await sheets().spreadsheets.values.update({ spreadsheetId: ID, range: `'${HOJA}'!A${v.length + 2}:V${v.length + 2}`, valueInputOption: 'RAW', requestBody: { values: [fila] } });
+      '', '', suc, offlineId, nroSuc]; // S mail y T factura vacíos; U sucursal (una caja vieja que no la manda = Palermo); V id sin internet; W N° de la sucursal
+    await sheets().spreadsheets.values.update({ spreadsheetId: ID, range: `'${HOJA}'!A${v.length + 2}:W${v.length + 2}`, valueInputOption: 'RAW', requestBody: { values: [fila] } });
     // Venta en efectivo: entra la plata en la planilla de efectivo de su sucursal, sin cargarla dos veces.
     let efectivo = null;
     if (pagos.some((p) => ['Efectivo', 'USD', 'EUR'].includes(p.medio))) {
-      const det = `Pedido N° ${nroTxt(nro, suc)} · ${fila[4]}${offlineId ? ` · venta sin internet del ${dia} ${hora}` : ''}`;
+      const det = `Pedido N° ${nroTxt(nro, suc, nroSuc)} · ${fila[4]}${offlineId ? ` · venta sin internet del ${dia} ${hora}` : ''}`;
       try { await moverEfectivo(pagos, 'Ingreso', det, suc); efectivo = 'ok'; }
       catch (e) { efectivo = e instanceof Error ? e.message : String(e); }
     }
-    return Response.json({ ok: true, nro, nroTxt: nroTxt(nro, suc), sucursal: suc, dia, hora, efectivo }, { headers: CORS });
+    return Response.json({ ok: true, nro, nroTxt: nroTxt(nro, suc, nroSuc), sucursal: suc, dia, hora, efectivo }, { headers: CORS });
   } catch (e) {
     return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500, headers: CORS });
   }

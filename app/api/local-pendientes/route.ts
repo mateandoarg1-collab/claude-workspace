@@ -24,21 +24,26 @@ export async function GET(req: Request) {
     const suc = q ? sucursalDe(q) : null;
     const s = google.sheets({ version: 'v4', auth: getAuth() });
     const [ventas, rent, costos] = await Promise.all([
-      s.spreadsheets.values.get({ spreadsheetId: EFECTIVO, range: "'Ventas Caja'!A2:U", valueRenderOption: 'UNFORMATTED_VALUE' }).catch(() => null),
+      s.spreadsheets.values.get({ spreadsheetId: EFECTIVO, range: "'Ventas Caja'!A2:W", valueRenderOption: 'UNFORMATTED_VALUE' }).catch(() => null),
       s.spreadsheets.values.get({ spreadsheetId: EFECTIVO, range: "'Rentabilidad Local'!A2:M", valueRenderOption: 'UNFORMATTED_VALUE' }).catch(() => null),
       getCostosTienda(),
     ]);
     const conCosto = new Set(costos.map((c) => normalizar(c.producto)));
-    // sucursal de cada pedido (la pestaña Rentabilidad Local no la tiene: se busca por N° de pedido)
-    const sucDe = new Map((ventas?.data.values ?? []).filter((f) => f[0]).map((f) => [Number(f[0]), sucursalDe(f[20])]));
-    const pend = new Map<string, { producto: string; veces: number; ultimo: number; nroTxt: string; dia: string }>();
+    // cada pedido con su sucursal, hora y cajera (la pestaña Rentabilidad Local no las tiene: se buscan por N° de pedido)
+    const filaDe = new Map((ventas?.data.values ?? []).filter((f) => f[0]).map((f) => [Number(f[0]), f]));
+    type Venta = { nro: number; nroTxt: string; dia: string; hora: string; cajera: string };
+    const pend = new Map<string, { producto: string; veces: number; ultimo: number; nroTxt: string; dia: string; ventas: Venta[] }>();
     const sumar = (producto: string, nro: number, dia: string) => {
       const k = normalizar(producto);
       if (!k || conCosto.has(k)) return;
-      if (suc && (sucDe.get(nro) ?? 'palermo') !== suc) return;
-      const p = pend.get(k) ?? { producto, veces: 0, ultimo: 0, nroTxt: '', dia: '' };
+      const f = filaDe.get(nro);
+      if (suc && sucursalDe(f?.[20]) !== suc) return;
+      const p = pend.get(k) ?? { producto, veces: 0, ultimo: 0, nroTxt: '', dia: '', ventas: [] };
       p.veces++;
-      if (nro > p.ultimo) { p.ultimo = nro; p.nroTxt = nroTxt(nro, sucDe.get(nro)); p.dia = dia; }
+      // «que digan de qué venta son» (Juampi, 16-dic-2026): N° con su letra, día, hora y quién la cobró
+      const vta = { nro, nroTxt: nroTxt(nro, f?.[20], f?.[22]), dia: String(f?.[2] ?? dia), hora: String(f?.[3] ?? ''), cajera: String(f?.[4] ?? '') };
+      if (!p.ventas.some((x) => x.nro === nro)) p.ventas.push(vta);
+      if (nro > p.ultimo) { p.ultimo = nro; p.nroTxt = vta.nroTxt; p.dia = vta.dia; }
       pend.set(k, p);
     };
     const filas = (ventas?.data.values ?? []).filter((f) => f[0] && f[14] !== 'anulada');
@@ -51,6 +56,7 @@ export async function GET(req: Request) {
     for (const f of rent?.data.values ?? [])
       for (const n of f[12] ? String(f[12]).split(' | ') : []) if (!vistos.has(`${f[0]}|${normalizar(n)}`)) sumar(n, Number(f[0]), String(f[2]));
     const lista = [...pend.values()].sort((a, b) => b.ultimo - a.ultimo);
+    for (const p of lista) p.ventas = p.ventas.sort((a, b) => b.nro - a.nro).slice(0, 8);
     return Response.json({ pendientes: lista }, { headers: { ...CORS, 'cache-control': 'no-store' } });
   } catch (e) {
     return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500, headers: CORS });

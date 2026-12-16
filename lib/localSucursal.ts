@@ -17,4 +17,17 @@ export const SUCURSALES: Record<Sucursal, {
 };
 
 export const sucursalDe = (x: unknown): Sucursal => (String(x ?? '').trim().toLowerCase() === 'guemes' ? 'guemes' : 'palermo');
-export const nroTxt = (nro: unknown, suc: unknown) => `${SUCURSALES[sucursalDe(suc)].letra}${nro}`;
+// N° propio de cada sucursal (Juampi, 16-dic-2026: «que Güemes tenga sus propios números empezando del 1, que no se
+// intercale con Palermo»). La columna A sigue siendo el N° interno, único para las dos (con ése se anula, se factura, se
+// manda el ticket y se cruza la rentabilidad); la columna W guarda el N° que se muestra con la letra. Palermo sin W = su
+// N° interno de siempre (y sigue desde el último de Palermo); Güemes arrancó de nuevo en M1 el 16-dic-2026.
+export const nroTxt = (nro: unknown, suc: unknown, nroSuc?: unknown) =>
+  `${SUCURSALES[sucursalDe(suc)].letra}${Math.round(Number(nroSuc)) || nro}`;
+export function siguienteNroSuc(filas: unknown[][], suc: Sucursal) {
+  let max = 0;
+  for (const f of filas) {
+    if (!f[0] || sucursalDe(f[20]) !== suc) continue;
+    max = Math.max(max, Math.round(Number(f[22])) || (suc === 'palermo' ? Math.round(Number(f[0])) || 0 : 0));
+  }
+  return max + 1;
+}

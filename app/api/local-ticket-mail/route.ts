@@ -27,7 +27,7 @@ type Pago = { medio: string; pesos: number; monto?: number; cotiz?: number };
 
 function ticket(f: unknown[]) {
   const [nro0, , dia, hora, cajera, medio, sub, dTransf, pct, d, total, , , com] = f;
-  const S = SUCURSALES[sucursalDe(f[20])], nro = nroTxt(nro0, f[20]);
+  const S = SUCURSALES[sucursalDe(f[20])], nro = nroTxt(nro0, f[20], f[22]);
   const dir = `${S.direccion} (${S.zona})`;
   let fa: { pdf?: string; tipo?: string; numero?: string } | null = null; try { fa = f[19] ? JSON.parse(String(f[19])) : null; } catch {}
   let items: Item[] = []; try { items = JSON.parse(String(f[15] || '[]')); } catch {}
@@ -79,14 +79,14 @@ export async function POST(req: Request) {
     if (!user || !pass) return json({ error: 'Falta configurar el mail de envío' }, 500);
     const desde = process.env.GMAIL_FROM || user; // info@mateando.com: tiene que estar como "Enviar como" en esa cuenta de Gmail
     const s = google.sheets({ version: 'v4', auth: getAuth() });
-    const filas = (await s.spreadsheets.values.get({ spreadsheetId: ID, range: `'${HOJA}'!A2:U`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [];
+    const filas = (await s.spreadsheets.values.get({ spreadsheetId: ID, range: `'${HOJA}'!A2:W`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [];
     const i = filas.findIndex((f) => Number(f[0]) === nro);
     if (i < 0) return json({ error: `No existe el pedido N° ${nro}` }, 404);
     const f = filas[i];
     if (f[14] === 'anulada') return json({ error: 'El pedido está anulado' }, 400);
     const enviados = String(f[18] ?? '').split(', ').filter(Boolean);
     if (enviados.length >= 5) return json({ error: 'Ya se mandó muchas veces este ticket' }, 429);
-    const S = SUCURSALES[sucursalDe(f[20])], nroT = nroTxt(nro, f[20]);
+    const S = SUCURSALES[sucursalDe(f[20])], nroT = nroTxt(nro, f[20], f[22]);
     await nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass } }).sendMail({
       from: `Mateando <${desde}>`, replyTo: desde, to: email, subject: `Tu compra en Mateando · Pedido N° ${nroT}`, html: ticket(f),
       text: `Gracias por tu compra en Mateando (Local ${S.direccion}, ${S.zona}). Pedido N° ${nroT} · Total ${plata(Number(f[10]))}. No válido como factura.`
