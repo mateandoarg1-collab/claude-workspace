@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pantalla MDP · En vivo</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,Helvetica,Arial,sans-serif;background:#0f1410;color:#e8efe6;padding:16px;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+h1{font-size:20px;margin-bottom:4px}
+#estado{font-size:14px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:#666}
+.vivo .dot{background:#ef4444;animation:p 1.4s infinite}
+.caida .dot{background:#f59e0b}
+@keyframes p{50%{opacity:.3}}
+.marco{width:min(90vw,calc((100vh - 170px) * 9 / 16));aspect-ratio:9/16;background:#000;border:10px solid #222;border-radius:14px;overflow:hidden;position:relative}
+.marco video{width:100%;height:100%;object-fit:cover}
+#info{margin-top:12px;font-size:13px;color:#8fa38a;text-align:center;line-height:1.5}
+a{color:#10b981}
+</style>
+</head>
+<body>
+<h1>Pantalla del local MDP</h1>
+<div id="estado"><span class="dot"></span><span id="txt">Conectando…</span></div>
+<div class="marco"><video id="v" muted playsinline autoplay loop></video></div>
+<div id="info"></div>
+<div id="info2" style="margin-top:8px;font-size:13px"><a href="/subir">Subir o sacar videos</a></div>
+<script>
+// Muestra lo que está pasando la tele del local: la tele reporta cada 15 s qué video y en qué segundo está.
+const v = document.getElementById('v');
+let urlActual = '';
+const nombre = n => (n || '').replace(/^h264_\d+_/, '').replace(/-[A-Za-z0-9]{20,}(\.\w+)?$/, '');
+async function actualizar() {
+  let e = null;
+  try { e = await (await fetch('/api/estado', { cache: 'no-store' })).json(); } catch (err) {}
+  const est = document.getElementById('estado'), txt = document.getElementById('txt'), info = document.getElementById('info');
+  if (!e || !e.recibido) { est.className = 'caida'; txt.textContent = 'Todavía no hay datos de la tele'; return; }
+  const hace = Math.round((Date.now() - e.recibido) / 1000);
+  if (hace < 45) { est.className = 'vivo'; txt.textContent = 'EN VIVO'; }
+  else { est.className = 'caida'; txt.textContent = `Sin señal de la tele hace ${hace < 120 ? hace + ' s' : Math.round(hace / 60) + ' min'} (¿apagada o sin internet?)`; }
+  const a = e.actual;
+  if (a && a.url) {
+    const esperado = (+a.t || 0) + (a.paused ? 0 : hace);
+    if (a.url !== urlActual) { urlActual = a.url; v.src = a.url; v.addEventListener('loadedmetadata', () => { v.currentTime = esperado % (v.duration || 1e9); v.play().catch(() => {}); }, { once: true }); }
+    else if (Math.abs(v.currentTime - esperado % (v.duration || 1e9)) > 3) v.currentTime = esperado % (v.duration || 1e9);
+    info.textContent = `Video ${(e.idx ?? 0) + 1} de ${e.n} · ${nombre(a.src)}`;
+  } else if (a) {
+    info.textContent = `Video ${(e.idx ?? 0) + 1} de ${e.n} · ${nombre(a.src)} (se ve cuando la tele se actualice)`;
+  } else info.textContent = 'La tele está arrancando…';
+}
+actualizar();
+setInterval(actualizar, 5000);
+</script>
+</body>
+</html>

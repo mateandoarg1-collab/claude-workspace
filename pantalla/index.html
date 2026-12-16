@@ -103,7 +103,7 @@ window.onerror = (m) => errores.push(String(m).slice(0, 200));
 function reportar(extra) {
   const v = actual && actual.el;
   const d = { extra, n: lista.length, idx, sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller), caches: 'caches' in window,
-    actual: v ? { src: actual.item.nombre.slice(0, 30), t: v.currentTime && v.currentTime.toFixed(1), dur: v.duration, paused: v.paused, rs: v.readyState, err: v.error && v.error.code } : null,
+    actual: v ? { src: actual.item.nombre.slice(0, 30), url: actual.item.url, t: v.currentTime && v.currentTime.toFixed(1), dur: v.duration, paused: v.paused, rs: v.readyState, err: v.error && v.error.code } : null,
     proxListo: !!(proximo && proximo.listo), errores: errores.splice(0) };
   fetch('/api/log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) }).catch(() => {});
 }
