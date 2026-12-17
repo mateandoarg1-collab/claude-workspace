@@ -7,20 +7,24 @@
 <style>
 *{margin:0;padding:0}
 html,body{width:100%;height:100%;background:#000;overflow:hidden;cursor:none}
-video,img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;opacity:0}
-.on{opacity:1;z-index:2}
+video,img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+img{display:none}
 </style>
 </head>
 <body>
+<video id="v" muted playsinline></video>
+<img id="f" alt="">
 <script>
 // Reproductor de la pantalla del local MDP: pasa en loop lo que Nacho sube en /subir.
-// Sin cortes: cada video se DESCARGA COMPLETO a memoria antes de pasarlo (nunca espera datos),
-// el siguiente se descarga mientras pasa el actual y arranca justo antes de que termine.
+// La tele Samsung tiene UN solo decodificador de video: se usa un único <video>.
+// El siguiente archivo se descarga completo a memoria (sin abrirlo en otro reproductor)
+// mientras pasa el actual; al terminar, el mismo reproductor cambia de fuente al instante.
 // Si el siguiente todavía no bajó, el actual vuelve a empezar en vez de congelarse.
 const FOTO_SEG = 10;
-const ANTICIPO = 0.25;
+const v = document.getElementById('v'), f = document.getElementById('f');
 let lista = [], idx = -1;
-let actual = null, proximo = null; // proximo = Promise<{el,item,url}>
+let actual = null;   // {item, url}
+let proximo = null;  // {p: Promise<{item,url}|null>, listo}
 
 const esFoto = n => /\.(jpe?g|png|webp|gif)$/i.test(n);
 
@@ -28,82 +32,81 @@ async function cargar() {
   try { const r = await fetch('/api/list', { cache: 'no-store' }); if (r.ok) lista = await r.json(); } catch (e) {}
 }
 
-async function preparar(item) {
-  return Promise.race([prepararSinLimite(item), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 90000))]);
-}
-async function prepararSinLimite(item) {
+async function bajar(item) {
   const r = await fetch(item.url);
-  if (!r.ok) { cargar(); throw new Error('no existe ' + r.status); } // lo reemplazaron o borraron: refresca la lista
-  const blob = await r.blob();
-  const url = URL.createObjectURL(blob);
-  const foto = esFoto(item.nombre);
-  const el = document.createElement(foto ? 'img' : 'video');
-  if (!foto) { el.muted = true; el.playsInline = true; el.preload = 'auto'; }
-  el.src = url;
-  document.body.appendChild(el);
-  await new Promise(res => {
-    if (foto) { el.onload = res; el.onerror = res; }
-    else { el.oncanplaythrough = res; el.onerror = () => { el.remove(); res(); }; el.load(); }
-  });
-  return { el, item, url };
+  if (!r.ok) { cargar(); throw new Error('no existe ' + r.status); } // lo reemplazaron o borraron
+  return { item, url: URL.createObjectURL(await r.blob()) };
 }
 
 function encolarProximo() {
   if (!lista.length) return;
   idx = (idx + 1) % lista.length;
-  if (idx === 0) cargar();
+  if (idx === 0) cargar(); // cada vuelta toma lo nuevo
   const item = lista[idx];
-  let listo = null;
-  const p = preparar(item).catch(() => null);
-  p.then(v => { listo = v; });
-  proximo = { p, get listo() { return listo; } };
+  const q = { listo: null };
+  q.p = Promise.race([bajar(item), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 90000))])
+    .then(x => (q.listo = x), () => null);
+  proximo = q;
 }
 
-function quitar(v) { if (!v) return; v.el.remove(); URL.revokeObjectURL(v.url); }
-
-function mostrar(v) {
+let finFoto = null;
+function mostrar(x) {
   const viejo = actual;
-  actual = v;
-  const visible = () => {
-    v.el.classList.add('on');
-    if (viejo) setTimeout(() => quitar(viejo), 300);
-    encolarProximo();
-  };
-  if (v.el.tagName === 'VIDEO') {
-    let cambiando = false;
-    const intentar = () => {
-      if (cambiando) return;
-      if (proximo && proximo.listo) { cambiando = true; avanzar(); }
-      else { v.el.currentTime = 0; v.el.play().catch(() => {}); } // el siguiente no bajó: repite sin congelar
-    };
-    v.el.ontimeupdate = () => { if (v.el.duration && v.el.duration - v.el.currentTime < ANTICIPO) intentar(); };
-    v.el.onended = intentar;
-    v.el.addEventListener('playing', visible, { once: true });
-    // Si en 8 s no arrancó (formato que la tele no lee), salta al siguiente en vez de congelarse
-    setTimeout(() => { if (!cambiando && (v.el.paused || v.el.currentTime === 0)) { cambiando = true; avanzar(); } }, 8000);
-    v.el.play().catch(() => { cambiando = true; avanzar(); });
+  actual = x;
+  clearTimeout(finFoto);
+  if (esFoto(x.item.nombre)) {
+    f.src = x.url; f.style.display = 'block';
+    v.pause(); v.removeAttribute('src'); v.load();
+    finFoto = setTimeout(cuandoTermina, FOTO_SEG * 1000);
   } else {
-    visible();
-    setTimeout(function esperar() { if (proximo && !proximo.listo) return setTimeout(esperar, 500); avanzar(); }, FOTO_SEG * 1000);
+    f.style.display = 'none';
+    v.src = x.url;
+    v.play().catch(() => avanzar());
   }
+  if (viejo && viejo.url !== x.url) setTimeout(() => URL.revokeObjectURL(viejo.url), 2000);
+  encolarProximo();
 }
 
+function cuandoTermina() {
+  if (proximo && !proximo.listo) {
+    // el siguiente todavía baja: repetir lo actual en vez de congelar
+    if (!esFoto(actual.item.nombre)) { v.currentTime = 0; v.play().catch(() => {}); }
+    else finFoto = setTimeout(cuandoTermina, 2000);
+    return;
+  }
+  avanzar();
+}
+v.onended = cuandoTermina;
+v.onerror = () => avanzar(); // formato que la tele no lee: saltar
+
+let avanzando = false;
 async function avanzar() {
-  if (!proximo) encolarProximo();
-  if (!proximo) { await new Promise(r => setTimeout(r, 30000)); await cargar(); return avanzar(); }
-  const q = proximo; proximo = null;
-  const v = await q.p;
-  if (!v) return avanzar(); // falló la descarga: salta al siguiente
-  mostrar(v);
+  if (avanzando) return; avanzando = true;
+  try {
+    for (let intentos = 0; intentos <= lista.length + 1; intentos++) {
+      if (!proximo) encolarProximo();
+      if (!proximo) { await new Promise(r => setTimeout(r, 30000)); await cargar(); continue; }
+      const q = proximo; proximo = null;
+      const x = await q.p;
+      if (x) { mostrar(x); return; }
+    }
+  } finally { avanzando = false; }
 }
 
-// Diagnóstico: cada 15 s manda el estado al servidor (se ve con `vercel logs`)
+// Si un video no avanza en 10 s, saltar (evita imagen congelada)
+let ultT = -1, quieto = 0;
+setInterval(() => {
+  if (!actual || esFoto(actual.item.nombre)) return;
+  if (v.currentTime === ultT) { if (++quieto >= 5) { quieto = 0; avanzar(); } } else quieto = 0;
+  ultT = v.currentTime;
+}, 2000);
+
+// Diagnóstico: cada 15 s manda el estado (se ve en /envivo y con `vercel logs`)
 const errores = [];
 window.onerror = (m) => errores.push(String(m).slice(0, 200));
 function reportar(extra) {
-  const v = actual && actual.el;
-  const d = { extra, n: lista.length, idx, sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller), caches: 'caches' in window,
-    actual: v ? { src: actual.item.nombre.slice(0, 30), url: actual.item.url, t: v.currentTime && v.currentTime.toFixed(1), dur: v.duration, paused: v.paused, rs: v.readyState, err: v.error && v.error.code } : null,
+  const d = { extra, n: lista.length, idx, sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller),
+    actual: actual ? { src: actual.item.nombre.slice(0, 30), url: actual.item.url, t: v.currentTime.toFixed(1), dur: v.duration, paused: v.paused, rs: v.readyState, err: v.error && v.error.code, w: v.videoWidth, h: v.videoHeight } : null,
     proxListo: !!(proximo && proximo.listo), errores: errores.splice(0) };
   fetch('/api/log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) }).catch(() => {});
 }
@@ -115,6 +118,12 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
 
 cargar().then(() => { if (!lista.length) return setTimeout(() => location.reload(), 30000); avanzar(); });
 setTimeout(() => location.reload(), 6 * 3600 * 1000);
+// Si se publica una versión nueva del reproductor, la tele recarga sola (revisa cada 2 min)
+let miVersion = null;
+setInterval(async () => {
+  try { const { v: ver } = await (await fetch('/api/version', { cache: 'no-store' })).json();
+    if (miVersion === null) miVersion = ver; else if (ver && ver !== miVersion) location.reload(); } catch (e) {}
+}, 120000);
 </script>
 </body>
 </html>
