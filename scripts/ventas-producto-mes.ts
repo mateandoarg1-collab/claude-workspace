@@ -30,8 +30,11 @@ const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCa
 
   // tabla[mes|sku][canal] = unidades
   const tabla = new Map<string, Record<string, number>>();
+  const porDia = new Map<string, number>(); // dia|sku|canal → unidades (lo lee /ventas-sku del panel para elegir período)
   const sumar = (dia: string, canal: string, sku: string, cant: number) => {
     if (dia < DESDE || !cant) return;
+    const kd = `${dia}|${skuExcel(sku)}|${canal}`;
+    porDia.set(kd, (porDia.get(kd) ?? 0) + cant);
     const k = `${dia.slice(0, 7)}|${skuExcel(sku)}`;
     const x = tabla.get(k) ?? {};
     x[canal] = (x[canal] ?? 0) + cant;
@@ -139,6 +142,7 @@ const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCa
     ['Por mes y canal', [enc, ...filas]],
     ['Por producto (total)', pivot],
     ['Sin traducir', sinT],
+    ['Por día', [['dia', 'sku', 'canal', 'unidades'], ...[...porDia.entries()].sort().map(([k, v]) => [...k.split('|'), v])]],
   ] as const;
   const existentes = ((await s.spreadsheets.get({ spreadsheetId: PLANILLA })).data.sheets ?? []).map((h) => h.properties?.title);
   const nuevas = hojas.filter(([t]) => !existentes.includes(t)).map(([t]) => ({ addSheet: { properties: { title: t, gridProperties: { frozenRowCount: 1 } } } }));

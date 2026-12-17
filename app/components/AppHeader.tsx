@@ -31,6 +31,7 @@ const NAV: Array<Item & { sub?: Item[] }> = [
       { href: '/china', label: 'Ritmo de venta' },
       { href: '/simulador', label: 'Simulador de espacio' },
       { href: '/productos', label: 'Productos vendidos' },
+      { href: '/ventas-sku', label: 'Ventas por SKU' },
     ],
   },
   { href: '/vendidos-tienda', label: 'Vendidos Empre' },
