@@ -3,6 +3,10 @@
     {
       "path": "/api/canales/historico/guardar",
       "schedule": "30 3 * * *"
+    },
+    {
+      "path": "/api/tildador/vigilar",
+      "schedule": "*/10 * * * *"
     }
   ]
 }
