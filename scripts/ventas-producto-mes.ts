@@ -16,7 +16,13 @@ const CANALES = ['Tienda Online', 'Local Palermo', 'Local MDP', 'MeLi', 'Shopify
 const BOMBILLA = 'BOMB-ACE-12001';
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
-const DESDE = arg('--desde') ?? '2026-09-01';
+// Incremental (17-dic-2026, pedido de Juampi): los días viejos ya quedan guardados en "Por día" y no se recalculan.
+// Cada corrida rehace solo los últimos DIAS_REHACER días (anulaciones, reembolsos, pedidos cargados tarde).
+// --todo rehace desde el 1-sep-2026; --desde YYYY-MM-DD rehace desde esa fecha.
+const INICIO = '2026-09-01';
+const DIAS_REHACER = 10;
+const hace = (n: number) => new Date(Date.now() - 3 * 3600e3 - n * 864e5).toISOString().slice(0, 10);
+const DESDE = process.argv.includes('--todo') ? INICIO : (arg('--desde') ?? hace(DIAS_REHACER));
 const DRY = process.argv.includes('--dry');
 
 const s = google.sheets({ version: 'v4', auth: getAuth() });
@@ -49,6 +55,20 @@ const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCa
     x[canal] = (x[canal] ?? 0) + cant;
     tabla.set(k, x);
   };
+  // Días anteriores a DESDE: se toman tal cual de la pestaña "Por día" (ya calculados en corridas anteriores).
+  if (DESDE > INICIO && PLANILLA) {
+    const viejas = await leer(PLANILLA, "'Por día'!A2:D").catch(() => [] as unknown[][]);
+    if (!viejas.length) throw new Error('"Por día" vacía: correr con --todo');
+    for (const [dia, sku, canal, cant] of viejas) {
+      const d = String(dia);
+      if (d >= DESDE) continue;
+      porDia.set(`${d}|${sku}|${canal}`, Number(cant) || 0);
+      const k = `${d.slice(0, 7)}|${sku}`;
+      const x = tabla.get(k) ?? {};
+      x[String(canal)] = (x[String(canal)] ?? 0) + (Number(cant) || 0);
+      tabla.set(k, x);
+    }
+  }
   const sin = new Map<string, { canal: string; descripcion: string; unidades: number }>();
   const traducir = (dia: string, canal: string, canalEq: string, clave: string, desc: string, cant: number, directo?: string) => {
     if (dia < DESDE) return;
@@ -150,7 +170,7 @@ const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCa
   const hojas = [
     ['Por mes y canal', [enc, ...filas]],
     ['Por producto (total)', pivot],
-    ['Sin traducir', sinT],
+    ['Sin traducir', sinT], // solo de los días recalculados en esta corrida
     ['Catálogo', [['sku', 'nombre', 'categoria', 'proveedor'], ...cat.map((p) => [p.sku, p.nombre, p.categoria, p.proveedores[0] ?? ''])]],
     ['Por día', [['dia', 'sku', 'canal', 'unidades'], ...[...porDia.entries()].sort().map(([k, v]) => [...k.split('|'), v])]],
   ] as const;
