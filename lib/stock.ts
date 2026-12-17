@@ -146,7 +146,7 @@ export function parsearSkus(txt: string): [string, number][] | null {
   return out;
 }
 
-async function equivalencias(): Promise<Map<string, [string, number][]>> {
+export async function equivalencias(): Promise<Map<string, [string, number][]>> {
   const m = new Map<string, [string, number][]>();
   for (const f of await leer(STOCK_ID, `'${EQ}'!A2:D`)) {
     const skus = parsearSkus(String(f[3] ?? ''));
@@ -155,7 +155,7 @@ async function equivalencias(): Promise<Map<string, [string, number][]>> {
   return m;
 }
 
-async function ventasShopify(desde: string) {
+export async function ventasShopify(desde: string) {
   const token = await getToken();
   const q = `financial_status:paid created_at:>='${desde}T00:00:00-03:00' -test:true`;
   const query = `query($q: String!, $after: String) { orders(first: 100, after: $after, query: $q) { pageInfo { hasNextPage endCursor }
