@@ -121,6 +121,7 @@ const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCa
 
   const meses = [...new Set(filas.map((f) => String(f[0])))].sort();
   const porSku = new Map<string, Record<string, number>>();
+  for (const p of cat) porSku.set(p.sku, {}); // todos los SKU del catálogo, aunque no tengan ventas
   for (const f of filas) { const x = porSku.get(String(f[1])) ?? {}; x[String(f[0])] = Number(f.at(-1)); porSku.set(String(f[1]), x); }
   const pivot = [['SKU', 'Producto', 'Categoría', ...meses, 'Total'],
     ...[...porSku.entries()].map(([sku, x]) => { const v = meses.map((m) => x[m] ?? 0); return [sku, info.get(sku)?.nombre ?? '', info.get(sku)?.categoria ?? '', ...v, v.reduce((a, b) => a + b, 0)]; })
