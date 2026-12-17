@@ -14,19 +14,22 @@ try {
   for (const b of blobs) {
     const nombre = b.pathname.slice('videos/'.length);
     if (/\.(jpe?g|png|webp|gif)$/i.test(nombre)) continue;
-    if (nombre.startsWith('h264_')) continue; // ya convertido
-    const info = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,pix_fmt', '-of', 'csv=p=0', b.url]).toString().trim();
-    const [codec, pix] = info.split(',');
-    if (codec === 'h264' && pix === 'yuv420p') continue;
+    if (nombre.startsWith('v720_')) continue; // ya convertido a 720p
+    // La tele (Tizen 7, reproductor web) solo pasa fluido H.264 de hasta 720x1280: 1080x1920 va en cámara lenta
+    const info = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,pix_fmt,width,height', '-of', 'csv=p=0', b.url]).toString().trim();
+    const [codec, w, h, pix] = info.split(',');
+    if (codec === 'h264' && pix === 'yuv420p' && Math.max(+w, +h) <= 1280) continue;
     console.log(`Convirtiendo ${nombre} (${codec} ${pix}, ${(b.size / 1048576).toFixed(0)} MB)`);
     const ent = join(tmp, 'in'), sal = join(tmp, 'out.mp4');
     writeFileSync(ent, Buffer.from(await (await fetch(b.url)).arrayBuffer()));
     execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', ent,
-      '-vf', "scale='if(gt(iw,ih),1920,1080)':'if(gt(iw,ih),1080,1920)':force_original_aspect_ratio=decrease,format=yuv420p",
-      '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-profile:v', 'high', '-level', '4.1',
+      '-vf', "scale='if(gt(iw,ih),1280,720)':'if(gt(iw,ih),720,1280)':force_original_aspect_ratio=decrease,format=yuv420p",
+      '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-r', '30', '-profile:v', 'main', '-level', '3.1', '-maxrate', '4M', '-bufsize', '8M',
       '-an', '-movflags', '+faststart', sal]);
-    const base = nombre.replace(/\.[^.]+$/, '');
-    const nuevo = `videos/h264_${new Date(b.uploadedAt).getTime()}_${base}.mp4`;
+    const m = nombre.match(/^h264_(\d+)_(.*)$/);
+    const ts = m ? m[1] : new Date(b.uploadedAt).getTime();
+    const base = (m ? m[2] : nombre).replace(/\.[^.]+$/, '');
+    const nuevo = `videos/v720_${ts}_${base}.mp4`;
     const r = await put(nuevo, readFileSync(sal), { access: 'public', contentType: 'video/mp4', addRandomSuffix: false, allowOverwrite: true });
     await del(b.url);
     console.log(`  listo → ${r.pathname} (${(readFileSync(sal).length / 1048576).toFixed(0)} MB)`);

@@ -29,7 +29,7 @@ a{color:#10b981}
 // Muestra lo que está pasando la tele del local: la tele reporta cada 15 s qué video y en qué segundo está.
 const v = document.getElementById('v');
 let urlActual = '';
-const nombre = n => (n || '').replace(/^h264_\d+_/, '').replace(/-[A-Za-z0-9]{20,}(\.\w+)?$/, '');
+const nombre = n => (n || '').replace(/^(?:h264|v720)_\d+_/, '').replace(/-[A-Za-z0-9]{20,}(\.\w+)?$/, '');
 async function actualizar() {
   let e = null;
   try { e = await (await fetch('/api/estado', { cache: 'no-store' })).json(); } catch (err) {}
