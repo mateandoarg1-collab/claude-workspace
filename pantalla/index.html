@@ -45,7 +45,7 @@ function encolarProximo() {
   const item = lista[idx];
   const q = { listo: null };
   q.p = Promise.race([bajar(item), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 90000))])
-    .then(x => (q.listo = x), () => null);
+    .then(x => (q.listo = x), () => { q.fallo = true; return null; });
   proximo = q;
 }
 
@@ -68,7 +68,7 @@ function mostrar(x) {
 }
 
 function cuandoTermina() {
-  if (proximo && !proximo.listo) {
+  if (proximo && !proximo.listo && !proximo.fallo) {
     // el siguiente todavía baja: repetir lo actual en vez de congelar
     if (!esFoto(actual.item.nombre)) { v.currentTime = 0; v.play().catch(() => {}); }
     else finFoto = setTimeout(cuandoTermina, 2000);
