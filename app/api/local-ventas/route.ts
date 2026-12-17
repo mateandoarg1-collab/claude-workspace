@@ -156,7 +156,10 @@ export async function POST(req: Request) {
     // Venta en efectivo: entra la plata en la planilla de efectivo de su sucursal, sin cargarla dos veces.
     let efectivo = null;
     if (pagos.some((p) => ['Efectivo', 'USD', 'EUR'].includes(p.medio))) {
-      const det = `Pedido N° ${nroTxt(nro, suc, nroSuc)} · ${fila[4]}${offlineId ? ` · venta sin internet del ${dia} ${hora}` : ''}`;
+      // «venta sin internet» solo si de verdad se subió tarde (16-dic-2026: la caja manda offlineId en TODAS las ventas,
+      // para no cargarlas dos veces, y antes cada venta con wifi salía marcada como sin internet)
+      const tarde = Date.now() - real > 3 * 60e3;
+      const det = `Pedido N° ${nroTxt(nro, suc, nroSuc)} · ${fila[4]}${tarde ? ` · venta sin internet del ${dia} ${hora}` : ''}`;
       try { await moverEfectivo(pagos, 'Ingreso', det, suc); efectivo = 'ok'; }
       catch (e) { efectivo = e instanceof Error ? e.message : String(e); }
     }
