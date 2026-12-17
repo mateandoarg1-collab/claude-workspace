@@ -12,6 +12,8 @@ type Data = { desde: string; hasta: string; lineas: Linea[]; ordenes: Orden[]; g
 const PERIODOS = [
   { id: 'hoy', label: 'Hoy' }, { id: 'ayer', label: 'Ayer' }, { id: 'semana', label: '7 días' }, { id: 'mes', label: 'Mes' }, { id: 'mesant', label: 'Mes anterior' },
 ] as const;
+// Local por sucursal (16-dic-2026): Palermo (Costa Rica 5651), MDP (Güemes 2763, Mar del Plata) o los dos.
+const SUCURSALES = [{ id: '', label: 'Los dos' }, { id: 'palermo', label: 'Palermo' }, { id: 'guemes', label: 'MDP' }] as const;
 const fmt = (n: number) => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('es-AR');
 const pct = (n: number | null) => (n == null ? '–' : `${(n * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`);
 const caja = 'bg-slate-900 rounded-2xl border border-slate-800 p-4 sm:p-5';
@@ -19,17 +21,20 @@ const fecha = (f: string) => { const [d, h] = f.split(' '); return `${d.slice(8,
 
 export default function RentabilidadCanal({ canal, titulo }: { canal: 'local' | 'mayorista'; titulo: string }) {
   const [periodo, setPeriodo] = useState<string>('mes');
+  const [suc, setSuc] = useState<string>('');
+  const clave = `${periodo}|${suc}`;
   const [s, setS] = useState<{ p: string; data?: Data; err?: string } | null>(null);
   useEffect(() => {
     let vivo = true;
-    fetch(`/api/rentabilidad/canal?canal=${canal}&periodo=${periodo}`)
+    const k = `${periodo}|${suc}`;
+    fetch(`/api/rentabilidad/canal?canal=${canal}&periodo=${periodo}${canal === 'local' && suc ? `&sucursal=${suc}` : ''}`)
       .then((r) => r.json())
-      .then((d) => vivo && setS(d.error ? { p: periodo, err: d.error } : { p: periodo, data: d }))
-      .catch((e) => vivo && setS({ p: periodo, err: String(e) }));
+      .then((d) => vivo && setS(d.error ? { p: k, err: d.error } : { p: k, data: d }))
+      .catch((e) => vivo && setS({ p: k, err: String(e) }));
     return () => { vivo = false; };
-  }, [canal, periodo]);
-  const d = s?.p === periodo ? s.data : undefined;
-  const err = s?.p === periodo ? s.err : undefined;
+  }, [canal, periodo, suc]);
+  const d = s?.p === clave ? s.data : undefined;
+  const err = s?.p === clave ? s.err : undefined;
   const venta = d?.lineas[0]?.monto ?? 0;
 
   return (
@@ -44,6 +49,16 @@ export default function RentabilidadCanal({ canal, titulo }: { canal: 'local' | 
             </button>
           ))}
         </div>
+        {canal === 'local' && (
+          <div className="flex gap-1 bg-slate-900 border border-slate-800 rounded-lg p-1 w-fit text-sm">
+            {SUCURSALES.map((x) => (
+              <button key={x.id} onClick={() => setSuc(x.id)}
+                className={`px-3 py-1.5 rounded-md whitespace-nowrap ${suc === x.id ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-slate-100'}`}>
+                {x.label}
+              </button>
+            ))}
+          </div>
+        )}
         {err && <div className={`${caja} text-rose-300 text-sm`}>Error: {err}</div>}
         {!d && !err && <div className={`${caja} text-slate-400 text-sm`}>Cargando…</div>}
         {d && (
