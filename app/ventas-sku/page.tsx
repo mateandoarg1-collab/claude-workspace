@@ -7,7 +7,7 @@ import CalendarioRango from '../components/CalendarioRango';
 // Ventas por SKU y canal (pedido de Juampi, 17-dic-2026): base para los pedidos a proveedores. Kits desarmados por SKU,
 // todos los productos del catálogo (también los que están en 0). Datos de /api/ventas-sku (se actualizan cada hora).
 
-type Prod = { sku: string; nombre: string; categoria: string; proveedor: string; porCanal: Record<string, number>; total: number };
+type Prod = { sku: string; nombre: string; categoria: string; proveedor: string; foto: string; porCanal: Record<string, number>; total: number };
 type Data = { desde: string; hasta: string; canales: string[]; primerDia: string; ultimoDia: string; productos: Prod[]; error?: string };
 
 const hoyAR = (menos = 0) => new Date(Date.now() - 3 * 3600e3 - menos * 864e5).toISOString().slice(0, 10);
@@ -31,6 +31,20 @@ type Periodo = (typeof PERIODOS)[number]['id'] | 'otroMes' | 'fechas';
 const caja = 'bg-slate-900 rounded-2xl border border-slate-800';
 const pill = (on: boolean) => `rounded-full px-3 py-1.5 text-sm ${on ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/30' : 'bg-slate-900 text-slate-400 hover:text-slate-100'}`;
 const n = (x: number) => (x ? x.toLocaleString('es-AR') : '–');
+// Miniatura con zoom al pasar el mouse (en celular, al tocarla). El CDN de Shopify achica con ?width=.
+const tam = (url: string, w: number) => { if (!url.includes('cdn.shopify.com')) return url; const u = url.replace(/_\d+x\d*(?=\.[a-z]+(\?|$))/i, ''); return `${u}${u.includes('?') ? '&' : '?'}width=${w}`; };
+function Foto({ url, alt }: { url: string; alt: string }) {
+  if (!url) return <div className="w-10 h-10 rounded-lg bg-slate-800 flex-shrink-0" />;
+  return (
+    <div tabIndex={0} className="relative group flex-shrink-0 outline-none">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={tam(url, 80)} alt={alt} loading="lazy" className="w-10 h-10 rounded-lg object-cover bg-white" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={tam(url, 500)} alt="" loading="lazy"
+        className="hidden group-hover:block group-focus:block absolute z-30 left-12 top-1/2 -translate-y-1/2 w-64 h-64 max-w-[70vw] max-h-[70vw] rounded-xl object-cover bg-white shadow-2xl ring-1 ring-slate-700 pointer-events-none" />
+    </div>
+  );
+}
 const dias = (d: string, h: string) => Math.round((Date.parse(h) - Date.parse(d)) / 864e5) + 1;
 
 export default function VentasSku() {
@@ -135,7 +149,7 @@ export default function VentasSku() {
                 <tbody>
                   {lista.map((p) => (
                     <tr key={p.sku} className={`border-b border-slate-800/60 ${p.total ? '' : 'text-slate-500'}`}>
-                      <td className="p-2"><div>{p.nombre}</div><div className="text-xs text-slate-500">{p.sku} · {p.categoria}</div></td>
+                      <td className="p-2"><div className="flex items-center gap-3"><Foto url={p.foto} alt={p.nombre} /><div><div>{p.nombre}</div><div className="text-xs text-slate-500">{p.sku} · {p.categoria}</div></div></div></td>
                       <td className="p-2 hidden sm:table-cell text-slate-400">{p.proveedor || '–'}</td>
                       {canales.map((c) => <td key={c} className="p-2 text-right tabular-nums">{n(p.porCanal[c] ?? 0)}</td>)}
                       <td className="p-2 text-right tabular-nums font-semibold">{n(p.total)}</td>

@@ -166,12 +166,14 @@ const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCa
   console.log('sin traducir:', [...sin.values()].reduce((a, x) => a + x.unidades, 0), 'u en', sin.size, 'productos;', 'top:', sinT.slice(1, 8));
   if (DRY || !PLANILLA) return;
 
+  // Foto de cada SKU (pestaña "Stock Fotos" del stock: URLs del CDN de Shopify o cargadas desde la app de stock).
+  const fotos = new Map((await leer(STOCK_ID, "'Stock Fotos'!A2:B")).filter((f) => f[0] && f[1]).map((f) => [skuExcel(String(f[0])), String(f[1])]));
   const ahora = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
   const hojas = [
     ['Por mes y canal', [enc, ...filas]],
     ['Por producto (total)', pivot],
     ['Sin traducir', sinT], // solo de los días recalculados en esta corrida
-    ['Catálogo', [['sku', 'nombre', 'categoria', 'proveedor'], ...cat.map((p) => [p.sku, p.nombre, p.categoria, p.proveedores[0] ?? ''])]],
+    ['Catálogo', [['sku', 'nombre', 'categoria', 'proveedor', 'foto'], ...cat.map((p) => [p.sku, p.nombre, p.categoria, p.proveedores[0] ?? '', fotos.get(p.sku) ?? ''])]],
     ['Por día', [['dia', 'sku', 'canal', 'unidades'], ...[...porDia.entries()].sort().map(([k, v]) => [...k.split('|'), v])]],
   ] as const;
   const existentes = ((await reintentar(() => s.spreadsheets.get({ spreadsheetId: PLANILLA }))).data.sheets ?? []).map((h) => h.properties?.title);

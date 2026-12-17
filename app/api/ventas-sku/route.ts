@@ -22,7 +22,7 @@ async function datos() {
   const s = google.sheets({ version: 'v4', auth: getAuth() });
   for (let intento = 0; ; intento++) {
     try {
-      const r = await s.spreadsheets.values.batchGet({ spreadsheetId: PLANILLA, ranges: ["'Catálogo'!A2:D", "'Por día'!A2:D"], valueRenderOption: 'UNFORMATTED_VALUE' });
+      const r = await s.spreadsheets.values.batchGet({ spreadsheetId: PLANILLA, ranges: ["'Catálogo'!A2:E", "'Por día'!A2:D"], valueRenderOption: 'UNFORMATTED_VALUE' });
       const [c, d] = r.data.valueRanges ?? [];
       memoria = { t: Date.now(), cat: c?.values ?? [], dias: d?.values ?? [] };
       return memoria;
@@ -40,8 +40,8 @@ export const GET = conCache(async (req: Request) => {
   if (!FECHA.test(desde) || !FECHA.test(hasta)) return Response.json({ error: 'Fechas inválidas' }, { status: 400 });
   try {
     const { cat, dias } = await datos();
-    type P = { sku: string; nombre: string; categoria: string; proveedor: string; porCanal: Record<string, number>; total: number };
-    const prods = new Map<string, P>(cat.map((f) => [String(f[0]), { sku: String(f[0]), nombre: String(f[1] ?? ''), categoria: String(f[2] ?? ''), proveedor: String(f[3] ?? ''), porCanal: {}, total: 0 }]));
+    type P = { sku: string; nombre: string; categoria: string; proveedor: string; foto: string; porCanal: Record<string, number>; total: number };
+    const prods = new Map<string, P>(cat.map((f) => [String(f[0]), { sku: String(f[0]), nombre: String(f[1] ?? ''), categoria: String(f[2] ?? ''), proveedor: String(f[3] ?? ''), foto: String(f[4] ?? ''), porCanal: {}, total: 0 }]));
     let primerDia = '', ultimoDia = '';
     for (const [dia, sku, canal, cant] of dias) {
       const d = String(dia);
@@ -49,7 +49,7 @@ export const GET = conCache(async (req: Request) => {
       if (d > ultimoDia) ultimoDia = d;
       if (d < desde || d > hasta) continue;
       const k = String(sku);
-      const p = prods.get(k) ?? { sku: k, nombre: '(no está en el catálogo)', categoria: '', proveedor: '', porCanal: {}, total: 0 };
+      const p = prods.get(k) ?? { sku: k, nombre: '(no está en el catálogo)', categoria: '', proveedor: '', foto: '', porCanal: {}, total: 0 };
       const n = Number(cant) || 0;
       p.porCanal[String(canal)] = (p.porCanal[String(canal)] ?? 0) + n;
       p.total += n;
