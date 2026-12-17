@@ -44,7 +44,7 @@ function encolarProximo() {
   if (idx === 0) cargar(); // cada vuelta toma lo nuevo
   const item = lista[idx];
   const q = { listo: null };
-  q.p = Promise.race([bajar(item), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 90000))])
+  q.p = Promise.race([bajar(item), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 600000))])
     .then(x => (q.listo = x), () => { q.fallo = true; return null; });
   proximo = q;
 }
