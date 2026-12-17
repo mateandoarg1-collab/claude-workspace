@@ -3,6 +3,7 @@ import { conCache } from '@/lib/cache';
 import { getAuth } from '@/lib/sheets';
 import { RECARGO } from '@/lib/anuncios';
 import { CORTE_CAJA } from '@/lib/localCajaPeriodo';
+import { sucursalDe, type Sucursal } from '@/lib/localSucursal';
 import { margenConCosto } from '@/lib/margenConCosto';
 
 export const dynamic = 'force-dynamic';
@@ -50,11 +51,13 @@ async function empretiendaLocal(origen: string, desde: string, hasta: string): P
   return r;
 }
 
-async function local(desde: string, hasta: string, origen: string) {
-  const [todas, emp] = await Promise.all([get(EFECTIVO, "'Rentabilidad Local'!A2:N"), empretiendaLocal(origen, desde, hasta)]);
+// sucursal: 'palermo' | 'guemes' (col O de Rentabilidad Local; vacía = Palermo) o null = los dos. Las ventas de
+// Empretienda (antes del 9-nov) son todas de Palermo.
+async function local(desde: string, hasta: string, origen: string, sucursal: Sucursal | null) {
+  const [todas, emp] = await Promise.all([get(EFECTIVO, "'Rentabilidad Local'!A2:O"), sucursal === 'guemes' ? null : empretiendaLocal(origen, desde, hasta)]);
   const filas = todas.filter((f) => {
     const d = String(f[1] ?? '').slice(0, 10);
-    return f[0] && d >= desde && d <= hasta;
+    return f[0] && d >= desde && d <= hasta && (!sucursal || sucursalDe(f[14]) === sucursal);
   });
   const s = (i: number) => filas.reduce((t, f) => t + (Number(f[i]) || 0), 0);
   const e = (k: string) => Number(emp?.total[k] ?? 0);
@@ -187,7 +190,7 @@ async function obtener(req: Request) {
     const dia = /^\d{4}-\d{2}-\d{2}$/;
     const { desde, hasta } = dia.test(q.get('desde') ?? '') && dia.test(q.get('hasta') ?? '')
       ? { desde: q.get('desde')!, hasta: q.get('hasta')! } : rango(q.get('periodo') ?? 'mes');
-    const r = canal === 'local' ? await local(desde, hasta, new URL(req.url).origin) : await mayorista(desde, hasta);
+    const r = canal === 'local' ? await local(desde, hasta, new URL(req.url).origin, q.get('sucursal') ? sucursalDe(q.get('sucursal')) : null) : await mayorista(desde, hasta);
     const ganancia = r.lineas.reduce((s, l) => s + l.monto, 0);
     const ventaNeta = r.lineas[0].monto;
     const netoOrdenes = r.ordenes.reduce((s, o) => s + o.ganancia, 0);

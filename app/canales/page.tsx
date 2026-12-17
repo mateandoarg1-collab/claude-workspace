@@ -70,7 +70,9 @@ export default function Canales() {
   // Ventas del local del mes por medio de pago (MP Point/QR, efectivo, transferencias): para el IVA del Local.
   const localMes = useApi<{ amount: number; mp: { amount: number } }>('/api/local');
   // Caja propia del local (desde el 9-nov-2026); antes de esa fecha el local es «Acordar» de Empretienda.
-  const caja = useApi<{ amount: number; orders: number }>(`/api/canales/local?periodo=${periodo}`);
+  // Separada por sucursal (16-dic-2026): Local Palermo (Costa Rica 5651) y Local MDP (Güemes 2763, Mar del Plata).
+  const caja = useApi<{ amount: number; orders: number }>(`/api/canales/local?sucursal=palermo&periodo=${periodo}`);
+  const cajaMdp = useApi<{ amount: number; orders: number }>(`/api/canales/local?sucursal=guemes&periodo=${periodo}`);
   const posventa = useApi<Record<CanalId, number>>(`/api/posventa/costo?periodo=${periodo}`);
   const visitas = useApi<{ online: number | null; ml: number | null }>(`/api/canales/visitas?periodo=${periodo}`);
   const empRango = useApi<{ totalMonto: number; totalCant: number; acordarMonto: number; acordarCant: number; primerDia: string | null; desde: string }>(
@@ -80,11 +82,12 @@ export default function Canales() {
   type Gan = { ganancia: number; margen: number | null; sinCosto?: number; conCosto?: { margen: number | null; venta: number; excluidas: number } };
   const rTienda = useApi<{ total: Gan }>(`/api/tienda/rentabilidad?canal=online&${rq}`);
   const rMeli = useApi<{ total: Gan }>(`/api/ml/rentabilidad?${rq}`);
-  const rLocal = useApi<Gan>(`/api/rentabilidad/canal?canal=local&${rq}`);
+  const rLocal = useApi<Gan>(`/api/rentabilidad/canal?canal=local&sucursal=palermo&${rq}`);
+  const rLocalMdp = useApi<Gan>(`/api/rentabilidad/canal?canal=local&sucursal=guemes&${rq}`);
   const rMay = useApi<Gan>(`/api/rentabilidad/canal?canal=mayorista&${rq}`);
   const profit: Partial<Record<CanalId, Estado<Gan>>> = {
     online: { data: rTienda.data?.total ?? null, err: rTienda.err }, ml: { data: rMeli.data?.total ?? null, err: rMeli.err },
-    local: rLocal, mayorista: rMay,
+    localPal: rLocal, localMdp: rLocalMdp, mayorista: rMay,
   };
   const [manual, setManual] = useState<EmpretiendaManual | null>(null);
 
@@ -111,14 +114,17 @@ export default function Canales() {
   const canales = [
     { id: 'online' as CanalId, nombre: 'Tienda Online (.com)', monto: emp ? emp.totalMonto - emp.acordarMonto : 0, cantidad: emp ? emp.totalCant - emp.acordarCant : 0, fuente: emp ? `${empFuente} (total − Acordar)` : empFuente, hace: emp?.updatedAt ? hace(emp.updatedAt, ahora) : '' },
     { id: 'ml' as CanalId, nombre: 'Mercado Libre', monto: ml.data?.amount ?? 0, cantidad: ml.data?.orders ?? 0, fuente: fuente(ml, 'API en vivo') },
-    { id: 'local' as CanalId, nombre: 'Local Físico', monto: (emp?.acordarMonto ?? 0) + (caja.data?.amount ?? 0), cantidad: (emp?.acordarCant ?? 0) + (caja.data?.orders ?? 0),
+    { id: 'localPal' as CanalId, nombre: 'Local Palermo', monto: (emp?.acordarMonto ?? 0) + (caja.data?.amount ?? 0), cantidad: (emp?.acordarCant ?? 0) + (caja.data?.orders ?? 0),
       fuente: caja.err ? `Error caja: ${caja.err}` : desdeAR(periodo) >= '2026-11-09' ? 'Caja del local (mateando-local)' : `Hasta 8-nov: ${emp ? `${empFuente} (Acordar)` : empFuente} · desde 9-nov: caja del local`,
       hace: emp?.updatedAt && desdeAR(periodo) < '2026-11-09' ? hace(emp.updatedAt, ahora) : '' },
+    { id: 'localMdp' as CanalId, nombre: 'Local MDP', monto: cajaMdp.data?.amount ?? 0, cantidad: cajaMdp.data?.orders ?? 0,
+      fuente: cajaMdp.err ? `Error caja: ${cajaMdp.err}` : 'Caja del local Güemes (mateando-local)' },
     { id: 'mayorista' as CanalId, nombre: 'Mayorista', monto: mayorista.data?.amount ?? 0, cantidad: mayorista.data?.orders ?? 0, fuente: fuente(mayorista, `Google Sheets (${mayorista.data?.tab ?? '—'})`) },
   ];
 
   // ROAS: ML con su pauta propia (Product Ads); Meta (2 cuentas), Google Ads y TikTok son la pauta de la Tienda Online.
-  const monto = (id: CanalId) => canales.find((c) => c.id === id)?.monto ?? 0;
+  // 'local' = los dos locales juntos (CMV e IVA del local)
+  const monto = (id: CanalId): number => id === 'local' ? monto('localPal') + monto('localMdp') : canales.find((c) => c.id === id)?.monto ?? 0;
   // Google Ads: solo las ventas que Google se atribuye (sus conversiones), no toda la Tienda Online. Si la conversión no
   // trae el monto de la venta (hoy vale 1 cada una), se valoriza con el ticket promedio de la Tienda Online.
   const gConv = gads.data?.conversiones ?? 0;

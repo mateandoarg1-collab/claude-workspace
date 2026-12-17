@@ -1,6 +1,7 @@
 // Logo de cada canal de venta (en /canales). Plataformas: su logo (PNG en public/canales);
 // Local y Mayorista: etiqueta con emoji.
-export type CanalId = 'online' | 'ml' | 'local' | 'shopify' | 'mayorista';
+// localPal / localMdp: el Local separado por sucursal en /canales (16-dic-2026); 'local' = los dos juntos.
+export type CanalId = 'online' | 'ml' | 'local' | 'localPal' | 'localMdp' | 'shopify' | 'mayorista';
 
 const LOGOS: Partial<Record<CanalId, { src: string; alt: string }>> = {
   online: { src: '/canales/empretienda-logo.png', alt: 'Empretienda' },
@@ -10,6 +11,8 @@ const LOGOS: Partial<Record<CanalId, { src: string; alt: string }>> = {
 
 const ETIQUETAS: Partial<Record<CanalId, { emoji: string; texto: string }>> = {
   local: { emoji: '🛍️ 🛒', texto: 'LOCAL' },
+  localPal: { emoji: '🛍️', texto: 'LOCAL PALERMO' },
+  localMdp: { emoji: '🌊', texto: 'LOCAL MDP' },
   mayorista: { emoji: '📦', texto: 'MAYORISTA' },
 };
 
