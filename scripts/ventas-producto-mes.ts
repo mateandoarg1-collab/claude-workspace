@@ -20,11 +20,20 @@ const DESDE = arg('--desde') ?? '2026-09-01';
 const DRY = process.argv.includes('--dry');
 
 const s = google.sheets({ version: 'v4', auth: getAuth() });
-const leer = async (id: string, r: string) => (await s.spreadsheets.values.get({ spreadsheetId: id, range: r, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [];
+// Reintenta cuando Google corta por cuota (60 lecturas/escrituras por minuto, compartidas con todo el panel).
+async function reintentar<T>(fn: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await fn(); } catch (e) {
+      if (i >= 6 || !/quota|rate/i.test(String((e as Error).message))) throw e;
+      await new Promise((r) => setTimeout(r, 15000 * (i + 1)));
+    }
+  }
+}
+const leer = async (id: string, r: string) => (await reintentar(() => s.spreadsheets.values.get({ spreadsheetId: id, range: r, valueRenderOption: 'UNFORMATTED_VALUE' }))).data.values ?? [];
 const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
 
 (async () => {
-  const [cat, eq] = await Promise.all([catalogo(), equivalencias()]);
+  const [cat, eq] = await reintentar(() => Promise.all([catalogo(), equivalencias()]));
   const skus = new Set(cat.map((p) => p.sku));
   const info = new Map(cat.map((p) => [p.sku, p]));
 
@@ -142,14 +151,15 @@ const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCa
     ['Por mes y canal', [enc, ...filas]],
     ['Por producto (total)', pivot],
     ['Sin traducir', sinT],
+    ['Catálogo', [['sku', 'nombre', 'categoria', 'proveedor'], ...cat.map((p) => [p.sku, p.nombre, p.categoria, p.proveedores[0] ?? ''])]],
     ['Por día', [['dia', 'sku', 'canal', 'unidades'], ...[...porDia.entries()].sort().map(([k, v]) => [...k.split('|'), v])]],
   ] as const;
-  const existentes = ((await s.spreadsheets.get({ spreadsheetId: PLANILLA })).data.sheets ?? []).map((h) => h.properties?.title);
+  const existentes = ((await reintentar(() => s.spreadsheets.get({ spreadsheetId: PLANILLA }))).data.sheets ?? []).map((h) => h.properties?.title);
   const nuevas = hojas.filter(([t]) => !existentes.includes(t)).map(([t]) => ({ addSheet: { properties: { title: t, gridProperties: { frozenRowCount: 1 } } } }));
   if (nuevas.length) await s.spreadsheets.batchUpdate({ spreadsheetId: PLANILLA, requestBody: { requests: nuevas } });
   for (const [t, v] of hojas) {
-    await s.spreadsheets.values.clear({ spreadsheetId: PLANILLA, range: `'${t}'` });
-    await s.spreadsheets.values.update({ spreadsheetId: PLANILLA, range: `'${t}'!A1`, valueInputOption: 'RAW', requestBody: { values: v as (string | number)[][] } });
+    await reintentar(() => s.spreadsheets.values.clear({ spreadsheetId: PLANILLA, range: `'${t}'` }));
+    await reintentar(() => s.spreadsheets.values.update({ spreadsheetId: PLANILLA, range: `'${t}'!A1`, valueInputOption: 'RAW', requestBody: { values: v as (string | number)[][] } }));
   }
   console.log(`Planilla actualizada ${ahora}: ${filas.length} filas`);
 })();
