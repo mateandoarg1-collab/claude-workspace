@@ -80,7 +80,7 @@ export default function VentasSku() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      <AppHeader title="Ventas por SKU" subtitle="Unidades por producto y canal · kits desarmados · base para pedir a proveedores" width="7xl" />
+      <AppHeader title="Items vendidos" subtitle="Unidades por producto y canal · kits desarmados · base para pedir a proveedores" width="7xl" />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           {PERIODOS.map((p) => <button key={p.id} className={pill(periodo === p.id)} onClick={() => setPeriodo(p.id)}>{p.label}</button>)}
