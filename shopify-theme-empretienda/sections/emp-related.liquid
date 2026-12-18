@@ -1,0 +1,24 @@
+{%- comment -%} "También te puede gustar": productos recomendados por Shopify, cargados aparte para no frenar la ficha. {%- endcomment -%}
+<div class="emp-related emp-wrap" data-emp-related data-url="{{ routes.product_recommendations_url }}?section_id={{ section.id }}&product_id={{ product.id }}&limit={{ section.settings.limit }}">
+  {%- if recommendations.performed and recommendations.products_count > 0 -%}
+    <h2>{{ section.settings.title | escape }}</h2>
+    <div class="emp-carw">
+      <button type="button" class="emp-carw__nav prev" aria-label="Anterior">&#8249;</button>
+      <div class="emp-carousel">
+        {%- for p in recommendations.products -%}
+          {%- render 'emp-card', product: p, estilo: 'feed', marco: false, badge: false -%}
+        {%- endfor -%}
+      </div>
+      <button type="button" class="emp-carw__nav next" aria-label="Siguiente">&#8250;</button>
+    </div>
+  {%- endif -%}
+</div>
+{% schema %}
+{
+  "name": "También te puede gustar",
+  "settings": [
+    {"type": "text", "id": "title", "label": "Título", "default": "También te puede gustar"},
+    {"type": "range", "id": "limit", "label": "Cantidad", "min": 4, "max": 10, "step": 1, "default": 8}
+  ]
+}
+{% endschema %}

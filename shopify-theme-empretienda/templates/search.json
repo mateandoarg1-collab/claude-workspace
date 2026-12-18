@@ -1,0 +1,11 @@
+{
+  "sections": {
+    "main": {
+      "type": "emp-search",
+      "settings": {}
+    }
+  },
+  "order": [
+    "main"
+  ]
+}

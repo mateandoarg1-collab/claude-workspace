@@ -1,0 +1,39 @@
+{%- comment -%} Resultados del buscador con las mismas tarjetas que las categorías. {%- endcomment -%}
+{%- paginate search.results by 24 -%}
+<div class="emp-wrap emp-col">
+  <ul class="emp-crumb">
+    <li><a href="{{ routes.root_url }}">Inicio</a></li>
+    <li>Búsqueda</li>
+  </ul>
+  {%- if search.performed -%}
+    <h1 class="emp-col__t">Resultados para “{{ search.terms | escape }}”</h1>
+    {%- if search.results_count == 0 -%}
+      <p class="emp-empty">No encontramos productos para esa búsqueda.</p>
+    {%- else -%}
+      <div class="emp-grid">
+        {%- for item in search.results -%}
+          {%- if item.object_type == 'product' -%}
+            {%- render 'emp-card', product: item, estilo: 'feed', marco: false, badge: true -%}
+          {%- endif -%}
+        {%- endfor -%}
+      </div>
+      {%- if paginate.pages > 1 -%}
+        <nav class="emp-pag" aria-label="Páginas">{{ paginate | default_pagination: next: '›', previous: '‹' }}</nav>
+      {%- endif -%}
+    {%- endif -%}
+  {%- else -%}
+    <h1 class="emp-col__t">Buscar</h1>
+    <form action="{{ routes.search_url }}" method="get" role="search" class="emp-search" style="margin-bottom:40px">
+      <input type="hidden" name="type" value="product">
+      <input type="search" name="q" placeholder="Buscar..." aria-label="Buscar">
+      <button type="submit" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16a6.47 6.47 0 0 0 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg></button>
+    </form>
+  {%- endif -%}
+</div>
+{%- endpaginate -%}
+{% schema %}
+{
+  "name": "Resultados de búsqueda",
+  "settings": []
+}
+{% endschema %}

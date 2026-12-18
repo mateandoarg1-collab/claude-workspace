@@ -1,0 +1,163 @@
+{
+  "sections": {
+    "slider": {
+      "type": "emp-slider",
+      "blocks": {
+        "b1": {
+          "type": "slide",
+          "settings": {
+            "image": "emp-banner-1.png",
+            "link": ""
+          }
+        },
+        "b2": {
+          "type": "slide",
+          "settings": {
+            "image": "emp-banner-2.jpg",
+            "link": ""
+          }
+        },
+        "b3": {
+          "type": "slide",
+          "settings": {
+            "image": "emp-banner-3.png",
+            "link": "/collections/set-materos"
+          }
+        },
+        "b4": {
+          "type": "slide",
+          "settings": {
+            "image": "emp-banner-4.png",
+            "link": "/search?q=box&type=product"
+          }
+        },
+        "b5": {
+          "type": "slide",
+          "settings": {
+            "image": "emp-banner-5.png",
+            "link": "/collections/materas"
+          }
+        },
+        "b6": {
+          "type": "slide",
+          "settings": {
+            "image": "emp-banner-6.png",
+            "link": ""
+          }
+        }
+      },
+      "block_order": [
+        "b1",
+        "b2",
+        "b3",
+        "b4",
+        "b5",
+        "b6"
+      ],
+      "settings": {}
+    },
+    "countdown": {
+      "type": "emp-countdown",
+      "settings": {}
+    },
+    "set1": {
+      "type": "emp-products",
+      "settings": {
+        "title": "Descuentos Navideños! 40% OFF",
+        "collection": "destacados",
+        "limit": 12,
+        "carrusel": false
+      }
+    },
+    "set2": {
+      "type": "emp-products",
+      "settings": {
+        "title": "",
+        "collection": "set-materos",
+        "limit": 12,
+        "carrusel": false
+      }
+    },
+    "set3": {
+      "type": "emp-products",
+      "settings": {
+        "title": "NUEVA! MATERA ROMA",
+        "collection": "materas",
+        "limit": 9,
+        "carrusel": true
+      }
+    },
+    "set4": {
+      "type": "emp-products",
+      "settings": {
+        "title": "",
+        "collection": "mates",
+        "limit": 12,
+        "carrusel": false
+      }
+    },
+    "set5": {
+      "type": "emp-products",
+      "settings": {
+        "title": "",
+        "collection": "linea-mateando",
+        "limit": 12,
+        "carrusel": false
+      }
+    },
+    "set6": {
+      "type": "emp-products",
+      "settings": {
+        "title": "",
+        "collection": "rosa-addict",
+        "limit": 12,
+        "carrusel": false
+      }
+    },
+    "set7": {
+      "type": "emp-products",
+      "settings": {
+        "title": "",
+        "collection": "bombillas",
+        "limit": 11,
+        "carrusel": false
+      }
+    },
+    "set8": {
+      "type": "emp-products",
+      "settings": {
+        "title": "",
+        "collection": "acero",
+        "limit": 7,
+        "carrusel": false
+      }
+    },
+    "set9": {
+      "type": "emp-products",
+      "settings": {
+        "title": "KIT MATEROS MATEANDO",
+        "collection": "set-materos",
+        "limit": 8,
+        "carrusel": false
+      }
+    },
+    "reviews": {
+      "type": "emp-reviews",
+      "settings": {}
+    }
+  },
+  "order": [
+    "slider",
+    "countdown",
+    "set1",
+    "set2",
+    "set3",
+    "set4",
+    "set5",
+    "set6",
+    "set7",
+    "set8",
+    "set9",
+    "reviews"
+  ]
+}

@@ -1,0 +1,561 @@
+{%- comment -%} Contador navideño copiado tal cual de Empretienda (cuenta hasta el 25-dic 00:00 de Argentina). {%- endcomment -%}
+{% raw %}
+<style>
+  .cw-section,
+  .cw-section * {
+    box-sizing: border-box;
+  }
+
+  .cw-section {
+    --max-width: 1080px;
+    position: relative;
+    z-index: 50;
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    padding: 12px 16px;
+    font-family: 'Inter', Arial, sans-serif;
+    transition: padding .35s ease, transform .35s ease;
+  }
+
+  .cw-box {
+    width: 100%;
+    max-width: var(--max-width);
+    margin: 0 auto;
+    overflow: hidden;
+    border-radius: 18px;
+    background: radial-gradient(ellipse at 50% 30%, #e50000, #ab0000 80%);
+    color: #fff;
+    transform: translateZ(0);
+    transition: border-radius .35s ease, box-shadow .35s ease;
+  }
+
+  .cw-main {
+    padding: 22px 15px 14px;
+    transition: padding .35s ease;
+  }
+
+  .cw-top {
+    display: none;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .cw-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 14px;
+    border: 1px solid rgba(255, 255, 255, .9);
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: .7px;
+    white-space: nowrap;
+  }
+
+  .cw-countdown {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 10px;
+  }
+
+  .cw-time {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 88px;
+    padding: 12px 18px;
+    border: 1px solid rgba(255, 255, 255, .15);
+    border-radius: 12px;
+    background: linear-gradient(160deg, #365522, #233b15);
+    box-shadow: 0 5px 14px rgba(0, 0, 0, .48), inset 0 1px rgba(255, 255, 255, .05);
+  }
+
+  .cw-number {
+    font-family: 'Kanit', Arial, sans-serif;
+    font-size: 60px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .cw-label {
+    margin-top: 5px;
+    font-family: 'Kanit', Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .8px;
+  }
+
+  .cw-sep {
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .cw-section:not(.is-sticky) .cw-sep {
+    display: none;
+  }
+
+  .cw-promo {
+    margin-top: 8px;
+    text-align: center;
+  }
+
+  .cw-title {
+    font-family: 'Oswald', Arial, sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: .8px;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, .45);
+    text-transform: uppercase;
+  }
+
+  .cw-subtitle {
+    margin: 8px 0 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+
+  .cw-benefits {
+    width: 100%;
+    max-height: 46px;
+    overflow: hidden;
+    border-top: 1px solid rgba(255, 255, 255, .25);
+    opacity: 1;
+    transition: max-height .35s ease, opacity .2s ease;
+  }
+
+  .cw-track {
+    display: flex;
+    width: max-content;
+    animation: cw-marquee 22s linear infinite;
+  }
+
+  .cw-group {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    min-width: max-content;
+  }
+
+  .cw-item {
+    flex-shrink: 0;
+    padding: 12px 18px;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .cw-dot {
+    flex: 0 0 auto;
+    width: 8px;
+    color: #ffcc45;
+    font-size: 11px;
+    text-align: center;
+  }
+
+  @keyframes cw-marquee {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-50%, 0, 0); }
+  }
+
+  .cw-placeholder {
+    display: none;
+    width: 100%;
+  }
+
+  .cw-placeholder.is-active {
+    display: block;
+  }
+
+  .cw-section.is-sticky {
+    position: fixed;
+    right: 0;
+    left: 0;
+    z-index: 9000;
+    padding: 6px 16px;
+    pointer-events: none;
+  }
+
+  .cw-section.is-sticky .cw-box {
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .13);
+    pointer-events: auto;
+  }
+
+  .cw-section.is-sticky .cw-main {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 40px;
+    padding: 8px 15px;
+  }
+
+  .cw-section.is-sticky .cw-top {
+    display: flex;
+  }
+
+  .cw-section.is-sticky .cw-pill {
+    padding: 5px 10px;
+    font-size: 9px;
+  }
+
+  .cw-section.is-sticky .cw-promo,
+  .cw-section.is-sticky .cw-label {
+    display: none;
+  }
+
+  .cw-section.is-sticky .cw-benefits {
+    max-height: 0;
+    border-color: transparent;
+    opacity: 0;
+  }
+
+  .cw-section.is-sticky .cw-countdown {
+    gap: 0;
+    margin: 0;
+  }
+
+  .cw-section.is-sticky .cw-time {
+    flex-direction: row;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .cw-section.is-sticky .cw-number {
+    min-width: 24px;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: -1px;
+    text-align: center;
+  }
+
+  .cw-section.is-sticky .cw-sep {
+    margin: 0 3px;
+  }
+
+  #mobile-menu-sidenav {
+    z-index: 99999 !important;
+  }
+
+  @media (max-width: 768px) {
+    .cw-section,
+    .cw-section.is-sticky {
+      max-width: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .cw-box,
+    .cw-section.is-sticky .cw-box {
+      max-width: none;
+      border-radius: 0;
+    }
+
+    .cw-main {
+      padding: 17px 5px 15px;
+    }
+
+    .cw-countdown {
+      gap: 4px;
+    }
+
+    .cw-time {
+      min-width: 58px;
+      padding: 10px;
+    }
+
+    .cw-number {
+      font-size: 37px;
+      letter-spacing: -2px;
+    }
+
+    .cw-label {
+      font-size: 9px;
+      letter-spacing: .5px;
+    }
+
+    .cw-title {
+      font-size: 22px;
+    }
+
+    .cw-subtitle {
+      font-size: 9px;
+      letter-spacing: 1.1px;
+    }
+
+    .cw-item {
+      padding: 11px 13px;
+      font-size: 9px;
+    }
+
+    .cw-section.is-sticky .cw-main {
+      gap: 6px;
+      padding: 8px 7px;
+    }
+
+    .cw-section.is-sticky .cw-pill {
+      padding: 4px 6px;
+      font-size: 8px;
+    }
+
+    .cw-section.is-sticky .cw-number {
+      min-width: 19px;
+      font-size: 16px;
+      letter-spacing: -.8px;
+    }
+
+    .cw-section.is-sticky .cw-sep {
+      margin: 0 1px;
+      font-size: 14px;
+    }
+  }
+
+  @media (max-width: 370px) {
+    .cw-time {
+      min-width: 51px;
+      padding: 9px 8px;
+    }
+
+    .cw-number {
+      font-size: 32px;
+    }
+
+    .cw-title {
+      font-size: 20px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cw-track {
+      animation: none;
+    }
+  }
+</style>
+
+<div class="cw-placeholder"></div>
+
+<div class="cw-section" id="cw-navidad">
+  <div class="cw-box">
+    <div class="cw-main">
+      <div class="cw-top">
+        <div class="cw-pill">DESCUENTOS NAVIDEÑOS</div>
+      </div>
+
+      <div class="cw-countdown" role="timer" aria-label="Tiempo hasta el 25 de diciembre">
+        <div class="cw-time" id="cw-days-wrap">
+          <div class="cw-number" id="cw-days">00</div>
+          <div class="cw-label" id="cw-days-label">DÍAS</div>
+        </div>
+
+        <div class="cw-sep" id="cw-days-sep" aria-hidden="true">:</div>
+
+        <div class="cw-time">
+          <div class="cw-number" id="cw-hours">00</div>
+          <div class="cw-label">HORAS</div>
+        </div>
+
+        <div class="cw-sep" aria-hidden="true">:</div>
+
+        <div class="cw-time">
+          <div class="cw-number" id="cw-minutes">00</div>
+          <div class="cw-label">MINUTOS</div>
+        </div>
+
+        <div class="cw-sep" aria-hidden="true">:</div>
+
+        <div class="cw-time">
+          <div class="cw-number" id="cw-seconds">00</div>
+          <div class="cw-label">SEGUNDOS</div>
+        </div>
+      </div>
+
+      <div class="cw-promo">
+        <div class="cw-title">DESCUENTOS NAVIDEÑOS</div>
+        <div class="cw-subtitle">🎁 Tu regalo de Navidad lo encontrás acá</div>
+      </div>
+    </div>
+
+    <div class="cw-benefits">
+      <div class="cw-track">
+        <div class="cw-group">
+          <div class="cw-item">OFERTAS INCREÍBLES</div>
+          <div class="cw-dot" aria-hidden="true">★</div>
+
+          <div class="cw-item">HASTA 45% OFF</div>
+          <div class="cw-dot" aria-hidden="true">★</div>
+
+          <div class="cw-item">3 CUOTAS SIN INTERÉS</div>
+          <div class="cw-dot" aria-hidden="true">★</div>
+
+          <div class="cw-item">25% OFF PAGANDO POR TRANSFERENCIA</div>
+          <div class="cw-dot" aria-hidden="true">★</div>
+
+          <div class="cw-item">ENVÍO GRATIS DESDE $190.000</div>
+          <div class="cw-dot" aria-hidden="true">★</div>
+
+          <div class="cw-item">🎁 TU REGALO DE NAVIDAD LO ENCONTRÁS ACÁ</div>
+          <div class="cw-dot" aria-hidden="true">★</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    'use strict';
+
+    var section = document.getElementById('cw-navidad');
+    if (!section || section.dataset.initialized) return;
+
+    var placeholder = section.previousElementSibling;
+    var daysWrap = section.querySelector('#cw-days-wrap');
+    var daysSep = section.querySelector('#cw-days-sep');
+    var daysElement = section.querySelector('#cw-days');
+    var daysLabel = section.querySelector('#cw-days-label');
+    var hoursElement = section.querySelector('#cw-hours');
+    var minutesElement = section.querySelector('#cw-minutes');
+    var secondsElement = section.querySelector('#cw-seconds');
+    var track = section.querySelector('.cw-track');
+
+    section.dataset.initialized = 'true';
+
+    var repeatedGroup = track.firstElementChild.cloneNode(true);
+    repeatedGroup.setAttribute('aria-hidden', 'true');
+    track.appendChild(repeatedGroup);
+
+    // Cuenta hasta la próxima medianoche de Argentina (UTC−3).
+    var argentinaOffset = 3 * 60 * 60 * 1000;
+
+    function pad(value) {
+      return String(value).padStart(2, '0');
+    }
+
+    // Cuenta regresiva hasta el 25 de diciembre a las 00:00 de Argentina (UTC−3).
+    function getTarget(now) {
+      var year = new Date(now - argentinaOffset).getUTCFullYear();
+      return Date.UTC(year, 11, 25) + argentinaOffset;
+    }
+
+    function updateCountdown() {
+      var now = Date.now();
+      var totalSeconds = Math.max(0, Math.ceil((getTarget(now) - now) / 1000));
+
+      var days = Math.floor(totalSeconds / 86400);
+      var restSeconds = totalSeconds % 86400;
+
+      if (days > 0) {
+        daysWrap.style.display = '';
+        daysSep.style.display = '';
+        daysElement.textContent = pad(days);
+        daysLabel.textContent = days === 1 ? 'DÍA' : 'DÍAS';
+      } else {
+        daysWrap.style.display = 'none';
+        daysSep.style.display = 'none';
+      }
+
+      hoursElement.textContent = pad(Math.floor(restSeconds / 3600));
+      minutesElement.textContent = pad(Math.floor((restSeconds % 3600) / 60));
+      secondsElement.textContent = pad(restSeconds % 60);
+    }
+
+    updateCountdown();
+    setInterval(updateCountdown, 250);
+
+    // Muestra la versión compacta debajo del encabezado al bajar.
+    var headerSelector =
+      '.emp-nav';
+    var isSticky = false;
+    var ticking = false;
+
+    function getHeaderBottom() {
+      var header = document.querySelector(headerSelector);
+      if (!header) return 0;
+
+      var rect = header.getBoundingClientRect();
+      if (rect.height <= 0) return 0;
+
+      return Math.max(0, Math.round(rect.bottom));
+    }
+
+    function updateSticky() {
+      var headerBottom = getHeaderBottom();
+      var anchor = isSticky ? placeholder : section;
+      var shouldStick = window.scrollY > 2 &&
+        anchor.getBoundingClientRect().top <= headerBottom;
+
+      if (shouldStick && !isSticky) {
+        placeholder.style.height = section.offsetHeight + 'px';
+        placeholder.classList.add('is-active');
+        section.classList.add('is-sticky');
+        isSticky = true;
+      }
+
+      if (!shouldStick && isSticky) {
+        section.classList.remove('is-sticky');
+        section.style.top = '';
+        placeholder.classList.remove('is-active');
+        placeholder.style.height = '';
+        isSticky = false;
+      }
+
+      if (isSticky) {
+        section.style.top = headerBottom + 'px';
+      }
+    }
+
+    function requestStickyUpdate() {
+      if (ticking) return;
+
+      ticking = true;
+      requestAnimationFrame(function () {
+        updateSticky();
+        ticking = false;
+      });
+    }
+
+    window.addEventListener('scroll', requestStickyUpdate, { passive: true });
+    window.addEventListener('resize', function () {
+      if (isSticky) {
+        section.classList.remove('is-sticky');
+        section.style.top = '';
+        placeholder.classList.remove('is-active');
+        placeholder.style.height = '';
+        isSticky = false;
+      }
+      requestStickyUpdate();
+    });
+
+    var header = document.querySelector(headerSelector);
+    if (header && window.ResizeObserver) {
+      var observer = new ResizeObserver(requestStickyUpdate);
+      observer.observe(header);
+    }
+
+    requestStickyUpdate();
+  })();
+</script>
+{% endraw %}
+{% schema %}
+{
+  "name": "Contador navideño",
+  "settings": [],
+  "presets": [{"name": "Contador navideño"}]
+}
+{% endschema %}

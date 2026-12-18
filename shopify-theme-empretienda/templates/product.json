@@ -1,0 +1,16 @@
+{
+  "sections": {
+    "main": {
+      "type": "emp-product",
+      "settings": {}
+    },
+    "related": {
+      "type": "emp-related",
+      "settings": {}
+    }
+  },
+  "order": [
+    "main",
+    "related"
+  ]
+}

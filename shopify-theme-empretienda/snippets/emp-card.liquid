@@ -1,0 +1,38 @@
+{%- comment -%}
+  Tarjeta de producto igual a la de Empretienda.
+  Parámetros: product · estilo ('set' = home, 'feed' = categorías) · marco (marco navideño) · badge (cartel negro de % OFF).
+{%- endcomment -%}
+{%- liquid
+  assign off = 0
+  if product.compare_at_price > product.price
+    assign off = product.compare_at_price | minus: product.price | times: 100.0 | divided_by: product.compare_at_price | round
+  endif
+  assign cuotas = settings.emp_cuotas
+  assign umbral = settings.emp_cuotas_umbral | times: 100
+  if product.price > umbral
+    assign cuotas = settings.emp_cuotas_alto
+  endif
+  assign resto = 100 | minus: settings.emp_transf
+-%}
+<div class="emp-card{% if estilo == 'feed' %} emp-card--feed{% endif %}">
+  <a href="{{ product.url }}" class="emp-card__img{% if marco and settings.emp_marco %} emp-marco{% endif %}">
+    {%- if badge and off > 0 -%}<span class="emp-card__offer">{{ off }}% OFF</span>{%- endif -%}
+    {%- if product.featured_image -%}
+      {{ product.featured_image | image_url: width: 600 | image_tag: loading: 'lazy', alt: product.title, widths: '300,450,600', sizes: '(min-width: 960px) 280px, 50vw' }}
+    {%- endif -%}
+    {%- if settings.emp_relampago > 0 and off >= settings.emp_relampago -%}<span class="emp-relampago">OFERTA <b>RELÁMPAGO</b> ⚡</span>{%- endif -%}
+  </a>
+  <a href="{{ product.url }}" class="emp-card__name">{{ product.title | escape }}</a>
+  <p class="emp-card__price">
+    {%- if off > 0 -%}<del>{{ product.compare_at_price | money }}</del> {% endif -%}
+    {{ product.price | money }}
+    {%- if off > 0 -%}<span class="emp-off-mini">{{ off }}% OFF</span>{%- endif -%}
+  </p>
+  {%- if settings.emp_transf > 0 -%}
+    <p class="emp-card__transf"><strong>{{ product.price | times: resto | divided_by: 100 | money }}</strong> con transferencia</p>
+    {%- if settings.emp_regalo != blank -%}<div class="emp-card__gift"><span class="emp-gift">{{ settings.emp_regalo | escape }}</span></div>{%- endif -%}
+  {%- endif -%}
+  {%- if cuotas > 1 -%}
+    <p class="emp-card__cuotas">{{ cuotas }} cuotas sin interés de {{ product.price | divided_by: cuotas | money }}</p>
+  {%- endif -%}
+</div>

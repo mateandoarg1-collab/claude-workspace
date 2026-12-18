@@ -1,0 +1,169 @@
+{%- comment -%} Ficha de producto igual a la de Empretienda. {%- endcomment -%}
+{%- liquid
+  assign v = product.selected_or_first_available_variant
+  assign col = collection | default: product.collections.first
+  assign hoy = 'now' | date: '%Y%m%d' | plus: 0
+  assign hasta = settings.emp_aviso_hasta | remove: '-' | plus: 0
+-%}
+<div class="emp-pdp" data-emp-product>
+  <div class="emp-pdp__left">
+    <div class="emp-gal{% if settings.emp_marco %} emp-gal--marco{% endif %}" data-emp-gal>
+      <div class="emp-gal__track">
+        {%- for media in product.media -%}
+          <div class="emp-gal__slide" data-media-id="{{ media.id }}">
+            {%- case media.media_type -%}
+              {%- when 'video' -%}
+                {{ media | video_tag: controls: true, preload: 'none', image_size: '900x' }}
+              {%- when 'external_video' -%}
+                {{ media | external_video_tag }}
+              {%- else -%}
+                {%- if forloop.first -%}
+                  {{ media.preview_image | image_url: width: 1200 | image_tag: widths: '450,700,900,1200', sizes: '(min-width: 960px) 440px, 100vw', alt: product.title, loading: 'eager', fetchpriority: 'high' }}
+                {%- else -%}
+                  {{ media.preview_image | image_url: width: 1200 | image_tag: widths: '450,700,900,1200', sizes: '(min-width: 960px) 440px, 100vw', alt: product.title, loading: 'lazy' }}
+                {%- endif -%}
+            {%- endcase -%}
+          </div>
+        {%- else -%}
+          <div class="emp-gal__slide">{{ 'product-1' | placeholder_svg_tag }}</div>
+        {%- endfor -%}
+      </div>
+      {%- if product.media.size > 1 -%}
+        <button type="button" class="emp-gal__nav prev" aria-label="Foto anterior">&#8249;</button>
+        <button type="button" class="emp-gal__nav next" aria-label="Foto siguiente">&#8250;</button>
+        <div class="emp-gal__dots">
+          {%- for media in product.media -%}<button type="button" aria-label="Foto {{ forloop.index }}"{% if forloop.first %} class="is-on"{% endif %}></button>{%- endfor -%}
+        </div>
+      {%- endif -%}
+    </div>
+    {%- if product.description != blank -%}<div class="emp-rte emp-desk">{{ product.description }}</div>{%- endif -%}
+  </div>
+
+  <div class="emp-pdp__right">
+    <div class="emp-pdp__sticky">
+      <ul class="emp-crumb">
+        <li><a href="{{ routes.root_url }}">Inicio</a></li>
+        {%- if col -%}<li><a href="{{ col.url }}">{{ col.title | escape }}</a></li>{%- endif -%}
+        <li>{{ product.title | escape }}</li>
+      </ul>
+      <h1 class="emp-pdp__title">{{ product.title | escape }}</h1>
+      <p class="emp-pdp__price">
+        <span><del data-emp-compare{% unless v.compare_at_price > v.price %} hidden{% endunless %}>{{ v.compare_at_price | money }}</del><span data-emp-price>{{ v.price | money }}</span></span>
+        <span class="emp-off" data-emp-off hidden></span>
+      </p>
+      <div class="emp-pills">
+        {%- if settings.emp_aviso != blank and hoy < hasta -%}
+          <span class="emp-pill emp-pill--xmas"><span>🎁</span><span>{{ settings.emp_aviso | escape }}</span></span>
+        {%- endif -%}
+        <span class="emp-pill emp-pill--flash" data-emp-relampago hidden>OFERTA <b>RELÁMPAGO</b> ⚡</span>
+        {%- if settings.emp_regalo != blank -%}<span class="emp-pill emp-pill--gift">{{ settings.emp_regalo | escape }}</span>{%- endif -%}
+      </div>
+
+      <div class="emp-paybox">
+        {%- if settings.emp_transf > 0 -%}
+          <div class="emp-paybox__row">
+            <p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.410 11.580-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7c0 .55.22 1.050.59 1.420l9 9a2 2 0 0 0 2.820 0l7-7a2 2 0 0 0 0-2.840zM13 20.010 4 11V4h7l9 9-7 7.010zM6.500 5a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3z"/></svg> <strong>{{ settings.emp_transf }}% OFF</strong> con <strong>Transferencia</strong></p>
+            <p class="emp-paybox__final"><strong>Precio final:</strong> <span data-emp-transf></span></p>
+            <button type="button" class="emp-transfbtn" data-emp-modal="#emp-m-transf"><i>$</i><span><b>¿Cómo pago por transferencia?</b><small>Mirá el paso a paso</small></span></button>
+          </div>
+        {%- endif -%}
+        <div class="emp-paybox__row">
+          <p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z"/></svg> <strong data-emp-cuotas-n>{{ settings.emp_cuotas }}</strong> cuotas sin interés de <strong data-emp-cuotas-v></strong></p>
+        </div>
+        <button type="button" class="emp-paybox__row emp-paybox__more" data-emp-modal="#emp-m-pagos"><strong>Ver cuotas y descuentos</strong><i class="emp-chev emp-chev--r"></i></button>
+      </div>
+
+      {%- form 'product', product, id: 'emp-form', class: 'emp-form', novalidate: 'novalidate', data-emp-form: 'true' -%}
+        <input type="hidden" name="id" value="{{ v.id }}">
+        {%- unless product.has_only_default_variant -%}
+          <div class="emp-opts">
+            {%- for option in product.options_with_values -%}
+              <label>{{ option.name | escape }}
+                <select class="emp-select" data-emp-opt="{{ forloop.index0 }}">
+                  {%- for value in option.values -%}
+                    <option value="{{ value | escape }}"{% if option.selected_value == value %} selected{% endif %}>{{ value | escape }}</option>
+                  {%- endfor -%}
+                </select>
+              </label>
+            {%- endfor -%}
+          </div>
+        {%- endunless -%}
+        <label class="emp-qtyl">Cantidad
+          <input type="number" name="quantity" class="emp-field" value="1" min="1" inputmode="numeric">
+        </label>
+        <p class="emp-form__err" role="alert" hidden></p>
+        <button type="submit" name="add" id="emp-add" class="emp-btn emp-btn--full"{% unless v.available %} disabled{% endunless %}>{% if v.available %}Agregar al carrito{% else %}Sin stock{% endif %}</button>
+      {%- endform -%}
+
+      {%- if section.settings.aviso_envio != blank -%}
+        <div class="emp-info"><i>i</i>{{ section.settings.aviso_envio | escape }}</div>
+      {%- endif -%}
+      {%- if product.description != blank -%}<div class="emp-rte emp-mob">{{ product.description }}</div>{%- endif -%}
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="emp-product-json">{{ product.variants | json }}</script>
+
+<div class="emp-modal" id="emp-m-transf" aria-hidden="true">
+  <div class="emp-modal__box emp-modal__box--sm" role="dialog" aria-modal="true" aria-label="¿Cómo pagar por transferencia?">
+    <button type="button" class="emp-tm__x" data-emp-close aria-label="Cerrar">&times;</button>
+    <div class="emp-tm__head">
+      <h3>¿Cómo pagar por transferencia?</h3>
+      <p>Es simple. Elegís transferencia al finalizar la compra y te enviamos todo lo necesario por email.</p>
+    </div>
+    <ol class="emp-tm__steps">
+      <li><b>Elegí “Pago por transferencia”</b><span>Seleccioná esta opción como método de pago al finalizar tu compra.</span></li>
+      <li><b>Confirmá tu pedido</b><span>Terminá la compra normalmente desde el checkout.</span></li>
+      <li><b>Revisá tu email</b><span>Te enviamos automáticamente:</span>
+        <div class="emp-tm__mail"><span>✓ Confirmación de tu compra</span><span>✓ Descuento aplicado</span><span>✓ Monto exacto a transferir</span><span>✓ Datos bancarios</span></div>
+      </li>
+      <li><b>Realizá la transferencia</b><span>Transferí exactamente el monto indicado a los datos bancarios recibidos.</span></li>
+      <li><b>¡Listo!</b><span>Tu pedido queda confirmado y pasa a proceso.</span></li>
+    </ol>
+    <div class="emp-tm__foot">
+      <p>El monto y los datos para transferir te llegan automáticamente por email después de confirmar el pedido.</p>
+      <button type="button" class="emp-btn emp-btn--full" data-emp-close>Entendido</button>
+    </div>
+  </div>
+</div>
+
+<div class="emp-modal" id="emp-m-pagos" aria-hidden="true">
+  <div class="emp-modal__box" role="dialog" aria-modal="true" aria-label="Métodos de pago y financiación">
+    <div class="emp-modal__head">
+      <h3>Métodos de pago y financiación</h3>
+      <button type="button" data-emp-close aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="emp-modal__body">
+      {%- if section.settings.gocuotas > 1 -%}
+        <details class="emp-pm">
+          <summary><span class="emp-pm__logo emp-pm__logo--go"><b>GO</b>Cuotas con <strong>DÉBITO</strong></span><span class="emp-pm__tag">Hasta {{ section.settings.gocuotas }} cuotas sin interés</span><i class="emp-chev"></i></summary>
+          <div data-emp-cuotas-list="{{ section.settings.gocuotas }}"></div>
+        </details>
+      {%- endif -%}
+      {%- if section.settings.mercadopago > 1 -%}
+        <details class="emp-pm">
+          <summary><span class="emp-pm__logo emp-pm__logo--mp">mercado pago</span><span class="emp-pm__tag">Hasta {{ section.settings.mercadopago }} cuotas sin interés</span><i class="emp-chev"></i></summary>
+          <div data-emp-cuotas-list="{{ section.settings.mercadopago }}"></div>
+        </details>
+      {%- endif -%}
+      {%- if settings.emp_transf > 0 -%}
+        <div class="emp-pm">
+          <div class="emp-pm__sum"><span class="emp-pm__logo">Transferencia</span><span class="emp-pm__tag">{{ settings.emp_transf }}% OFF</span></div>
+          <p>Total en 1 pago: <strong data-emp-transf></strong></p>
+        </div>
+      {%- endif -%}
+    </div>
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Ficha de producto",
+  "settings": [
+    {"type": "text", "id": "aviso_envio", "label": "Aviso de envíos", "default": "¡ENVIOS A TODO EL PAIS!"},
+    {"type": "range", "id": "gocuotas", "label": "GoCuotas: cuotas sin interés con débito (1 = ocultar)", "min": 1, "max": 12, "step": 1, "default": 6},
+    {"type": "range", "id": "mercadopago", "label": "Mercado Pago: cuotas sin interés (1 = ocultar)", "min": 1, "max": 12, "step": 1, "default": 3}
+  ]
+}
+{% endschema %}

@@ -1,0 +1,84 @@
+{%- comment -%} Página de categoría igual a la de Empretienda: ruta, orden, subcategorías, filtros y grilla. {%- endcomment -%}
+{%- liquid
+  assign sort_by = collection.sort_by | default: collection.default_sort_by
+  assign subs = null
+  for l1 in section.settings.menu.links
+    if l1.url == collection.url and l1.links.size > 0
+      assign subs = l1.links
+      break
+    endif
+  endfor
+  if subs == null
+    for l1 in section.settings.menu.links
+      for l2 in l1.links
+        if l2.url == collection.url and l2.links.size > 0
+          assign subs = l2.links
+        endif
+      endfor
+    endfor
+  endif
+-%}
+{%- paginate collection.products by section.settings.por_pagina -%}
+<div class="emp-wrap emp-col">
+  <div class="emp-col__top">
+    <ul class="emp-crumb">
+      <li><a href="{{ routes.root_url }}">Inicio</a></li>
+      <li>{{ collection.title | escape }}</li>
+    </ul>
+    <select class="emp-select" name="sort_by" form="emp-filters" aria-label="Ordenar productos" onchange="this.form.submit()">
+      {%- for o in collection.sort_options -%}
+        <option value="{{ o.value | escape }}"{% if o.value == sort_by %} selected{% endif %}>{{ o.name | escape }}</option>
+      {%- endfor -%}
+    </select>
+  </div>
+  <div class="emp-col__body">
+    <aside class="emp-side">
+      <h1>{{ collection.title | escape }}</h1>
+      {%- if subs -%}
+        <ul class="emp-side__subs">
+          {%- for s in subs -%}<li><a href="{{ s.url }}">{{ s.title | escape }}</a></li>{%- endfor -%}
+        </ul>
+      {%- endif -%}
+      <form id="emp-filters" method="get" action="{{ collection.url }}">
+        {%- for filter in collection.filters -%}
+          {%- if filter.type == 'list' and filter.values.size > 0 -%}
+            <div class="emp-filter">
+              <h3>{{ filter.label | escape }}</h3>
+              {%- for fv in filter.values -%}
+                <label{% if fv.count == 0 and fv.active == false %} class="is-off"{% endif %}>
+                  <input type="checkbox" name="{{ fv.param_name }}" value="{{ fv.value | escape }}"{% if fv.active %} checked{% endif %} onchange="this.form.submit()">
+                  <span>{{ fv.label | escape }}</span>
+                </label>
+              {%- endfor -%}
+            </div>
+          {%- endif -%}
+        {%- endfor -%}
+        <noscript><button type="submit" class="emp-btn">Aplicar</button></noscript>
+      </form>
+    </aside>
+    <div>
+      {%- if collection.products.size > 0 -%}
+        <div class="emp-grid">
+          {%- for product in collection.products -%}
+            {%- render 'emp-card', product: product, estilo: 'feed', marco: false, badge: true -%}
+          {%- endfor -%}
+        </div>
+      {%- else -%}
+        <p class="emp-empty">No hay productos en esta categoría.</p>
+      {%- endif -%}
+      {%- if paginate.pages > 1 -%}
+        <nav class="emp-pag" aria-label="Páginas">{{ paginate | default_pagination: next: '›', previous: '‹' }}</nav>
+      {%- endif -%}
+    </div>
+  </div>
+</div>
+{%- endpaginate -%}
+{% schema %}
+{
+  "name": "Categoría",
+  "settings": [
+    {"type": "link_list", "id": "menu", "label": "Menú de productos (para las subcategorías)"},
+    {"type": "range", "id": "por_pagina", "label": "Productos por página", "min": 12, "max": 48, "step": 4, "default": 24}
+  ]
+}
+{% endschema %}

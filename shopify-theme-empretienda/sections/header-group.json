@@ -1,0 +1,16 @@
+{
+  "name": "t:sections.header.name",
+  "type": "header",
+  "sections": {
+    "emp-header": {
+      "type": "emp-header",
+      "settings": {
+        "menu_prod": "emp-productos",
+        "menu": "emp-principal"
+      }
+    }
+  },
+  "order": [
+    "emp-header"
+  ]
+}

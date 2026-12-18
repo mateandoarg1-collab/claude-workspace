@@ -1,0 +1,51 @@
+{%- comment -%} Carrusel de banners. Cada imagen puede ser un archivo de assets (emp-banner-1.png) o una URL completa. {%- endcomment -%}
+<div class="emp-slider" id="emp-slider-{{ section.id }}">
+  <div class="emp-slider__track">
+    {%- for block in section.blocks -%}
+      {%- liquid
+        assign src = block.settings.image
+        unless src contains '://'
+          assign src = src | asset_url
+        endunless
+      -%}
+      {%- if block.settings.link != blank -%}
+        <a href="{{ block.settings.link }}" {{ block.shopify_attributes }}><img src="{{ src }}" alt="Banner"{% unless forloop.first %} loading="lazy"{% endunless %}></a>
+      {%- else -%}
+        <div {{ block.shopify_attributes }}><img src="{{ src }}" alt="Banner"{% unless forloop.first %} loading="lazy"{% endunless %}></div>
+      {%- endif -%}
+    {%- endfor -%}
+  </div>
+  {%- if section.blocks.size > 1 -%}
+    <button type="button" class="prev" aria-label="Anterior">&#8249;</button>
+    <button type="button" class="next" aria-label="Siguiente">&#8250;</button>
+  {%- endif -%}
+</div>
+<script>
+(function(){
+  var el=document.getElementById('emp-slider-{{ section.id }}');if(!el)return;
+  var t=el.querySelector('.emp-slider__track'),n=t.children.length,i=0,timer,x0=null;
+  if(n<2)return;
+  function go(k){i=(k+n)%n;t.style.transform='translateX(-'+(i*100)+'%)';}
+  function start(){clearInterval(timer);timer=setInterval(function(){go(i+1)},5000);}
+  el.querySelector('.prev').onclick=function(){go(i-1);start()};
+  el.querySelector('.next').onclick=function(){go(i+1);start()};
+  el.addEventListener('mouseenter',function(){clearInterval(timer)});
+  el.addEventListener('mouseleave',start);
+  el.addEventListener('touchstart',function(e){x0=e.touches[0].clientX},{passive:true});
+  el.addEventListener('touchend',function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>40){go(i+(dx<0?1:-1));start()}},{passive:true});
+  start();
+})();
+</script>
+{% schema %}
+{
+  "name": "Carrusel de banners",
+  "max_blocks": 12,
+  "blocks": [
+    {"type": "slide", "name": "Banner", "settings": [
+      {"type": "text", "id": "image", "label": "Imagen (archivo de assets o URL)"},
+      {"type": "text", "id": "link", "label": "Enlace"}
+    ]}
+  ],
+  "presets": [{"name": "Carrusel de banners"}]
+}
+{% endschema %}

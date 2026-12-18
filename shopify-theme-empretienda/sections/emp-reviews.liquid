@@ -1,0 +1,221 @@
+{%- comment -%} Reseñas de clientes copiadas tal cual de Empretienda. {%- endcomment -%}
+{% raw %}
+<style>
+  :root{
+    --g-blue:#1a73e8;
+    --g-yellow:#fbbc04; /* estrellas */
+    --g-border:#dadce0;
+    --g-text:#202124;
+    --g-muted:#5f6368;
+  }
+  .gr-reviews{
+    max-width:1100px;margin:24px auto;padding:0 16px;
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif;color:var(--g-text);
+    box-sizing:border-box;
+  }
+  .gr-reviews *, .gr-reviews *::before, .gr-reviews *::after{ box-sizing:border-box; }
+
+  .gr-title{
+    margin:0 0 16px;font-size:28px;line-height:1.2;font-weight:800;letter-spacing:.2px;
+    text-transform:uppercase;
+  }
+
+  /* Grid desktop */
+  .gr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+  .gr-card{
+    position:relative; /* para ubicar el icono Google */
+    background:#fff;border:1px solid var(--g-border);border-radius:12px;padding:16px;
+    box-shadow:0 1px 2px rgba(60,64,67,.15);
+  }
+
+  .gr-head{display:flex;align-items:center;justify-content:flex-start;gap:12px}
+  .gr-author{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
+  .gr-avatar{
+    width:40px;height:40px;border-radius:50%;color:#1f1f1f;font-weight:700;
+    display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+    overflow:hidden;background:#E8F0FE;
+  }
+  .gr-avatar img{width:100%;height:100%;object-fit:cover}
+
+  /* Columna con nombre + estrellas debajo */
+  .gr-meta{display:flex;flex-direction:column;min-width:0}
+  .gr-name{font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gr-stars{color:var(--g-yellow);font-size:14px;white-space:nowrap;margin-top:2px}
+
+  .gr-text{margin-top:10px;color:var(--g-text);line-height:1.5;overflow-wrap:anywhere}
+
+  /* Icono Google: esquina superior derecha */
+  .gr-g{
+    position:absolute; top:10px; right:12px;
+    width:20px;height:20px; display:inline-block; opacity:.95;
+  }
+
+  /* Link "Ver todas…" estilo Google */
+  .gr-all{display:inline-block;margin-top:14px;color:var(--g-blue);text-decoration:none;font-weight:600}
+  .gr-all:hover{ text-decoration:underline; }
+
+  /* Dots carrusel (mobile) */
+  .gr-dots{display:none;justify-content:center;gap:8px;margin:10px 0 0}
+  .gr-dot{width:8px;height:8px;border-radius:999px;background:#e0e0e0}
+  .gr-dot.is-active{background:var(--g-blue)}
+
+  /* Mobile ≤640px: carrusel 1×1 */
+  @media (max-width:640px){
+    .gr-title{font-size:24px;}
+    .gr-grid{
+      display:flex;overflow-x:auto;overflow-y:visible;gap:0;
+      padding:0 12px 6px;scroll-snap-type:x mandatory;scroll-padding:0 12px;
+      -webkit-overflow-scrolling:touch; scrollbar-width:none;
+    }
+    .gr-grid::-webkit-scrollbar{ display:none; }
+    .gr-card{
+      flex:0 0 100%; max-width:100%;
+      scroll-snap-align:start; scroll-snap-stop:always;
+      margin-right:12px;
+    }
+    .gr-dots{display:flex;}
+  }
+</style>
+
+<div class="gr-reviews" id="gr-reviews">
+  <h3 class="gr-title">RESEÑAS DE NUESTROS CLIENTES</h3>
+
+  <div class="gr-grid" id="gr-grid"></div>
+  <div class="gr-dots" id="gr-dots" aria-hidden="true"></div>
+
+  <p style="text-align:center; margin-top:10px;">
+    <a class="gr-all"
+       href="https://www.google.com/search?q=mateando&stick=H4sIAAAAAAAA_-NgU1I1qLA0TUpOMrVMNDYxMjW3TEyxMqgwsjBKSTa3SDE1M7E0NktNXMTKkZtYkpqYl5IPAB2I-tY0AAAA&hl=es-419&mat=Cd_-JEMogOGsElYBTVDHnlTkPyqRvhSfu_IDN1KkYGAgNsCSg5XYAKQ_y0rpEcEwvDpwK_3B9AUClgfG0Ohe1SQ6WF1gk-eSFpI5bGm-Wqe_QKlRngBYoIGZ3dzr_8WNTw&authuser=1#mpd=~12457378954697047775/customers/reviews"
+       target="_blank" rel="nofollow noopener">
+       Ver todas las opiniones en Google
+    </a>
+  </p>
+</div>
+
+<script>
+/* ===== Reseñas (se muestran SOLO 3) ===== */
+const REVIEWS = [
+  { author:"Silvina Natalin Contreras.",  rating:5, text:"Excelente y muy amables quienes trabajan en mateando. Gracias", authorUrl:"https://maps.google.com/" /*, photo:"https://..."*/ },
+  { author:"Ro Alfonso", rating:5, text:"Hago básicamente 1 compra por año en mateando, y cada dia mas enamorada de sus productos, calidad, y atención..." },
+  { author:"Martina Barroso Basualdo",  rating:4, text:"Muy buena calidad, y me llegó en 2 días el pedido!" },
+  { author:"Claudia Romina Wircaleo", rating:5, text:"Excelente atención y rápida respuesta!! Quedamos muy contentos con el servicio!!" } // extra (no se muestra)
+];
+
+const MAX_CARDS = 3;
+const DATA = REVIEWS.slice(0, MAX_CARDS);
+
+/* ===== Utils ===== */
+function esc(s){return (s==null?"":String(s))
+  .replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
+  .replaceAll('"',"&quot;").replaceAll("'","&#39;");}
+/* Estrellas: SIEMPRE 5 bajo el nombre */
+function starsAlwaysFive(){ return "★★★★★"; }
+/* Colores Material suaves para avatares */
+const AV_COLORS = ["#E8F0FE","#FCE8E6","#E6F4EA","#FEF7E0","#E9E3F6","#E4EAFB"];
+function avatarBg(i){ return AV_COLORS[i % AV_COLORS.length]; }
+
+/* SVG Google "G" (inline) */
+const GOOGLE_SVG = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
+  <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.9 32.2 29.5 35 24 35c-7.2 0-13-5.8-13-13S16.8 9 24 9c3.1 0 5.9 1.1 8.1 2.9l5.7-5.7C34.2 3.5 29.3 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-22 0-1.2-.1-2.3-.4-3.5z"/>
+  <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 16 18.9 13 24 13c3.1 0 5.9 1.1 8.1 2.9l5.7-5.7C34.2 5.5 29.3 4 24 4 16 4 9 8.6 6.3 14.7z"/>
+  <path fill="#4CAF50" d="M24 44c5.4 0 10.2-1.8 13.9-4.8l-6.4-5.2C29.4 35.3 26.9 36 24 36c-5.4 0-9.9-3.7-11.5-8.7l-6.5 5C9 39.4 15.8 44 24 44z"/>
+  <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3C33.6 31.1 29.5 35 24 35c-5.4 0-9.9-3.7-11.5-8.7l-6.5 5C9 39.4 15.8 44 24 44c11 0 21-8 21-22 0-1.2-.1-2.3-.4-3.5z"/>
+</svg>`;
+
+/* ===== Render & Carrusel ===== */
+(function(){
+  const grid=document.getElementById("gr-grid");
+  const dots=document.getElementById("gr-dots");
+  if(!DATA.length){ grid.innerHTML="<p>No hay reseñas aún.</p>"; return; }
+
+  grid.innerHTML = DATA.map((r,i)=>{
+    const a=esc(r.author||"Usuario"), t=esc(r.text||"");
+    const u=r.authorUrl?esc(r.authorUrl):"";
+    const ini=a.split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase() || "★";
+    const avatar = r.photo
+      ? `<div class="gr-avatar"><img src="${esc(r.photo)}" alt="${a}"></div>`
+      : `<div class="gr-avatar" style="background:${avatarBg(i)}">${ini}</div>`;
+
+    return `
+      <article class="gr-card" role="article" aria-label="Reseña de ${a}">
+        <span class="gr-g" aria-hidden="true">${GOOGLE_SVG}</span>
+        <div class="gr-head">
+          <div class="gr-author">
+            ${avatar}
+            <div class="gr-meta">
+              ${u?`<a class="gr-name" href="${u}" target="_blank" rel="nofollow noopener">${a}</a>`:`<span class="gr-name">${a}</span>`}
+              <div class="gr-stars" aria-label="Calificación 5 de 5">${starsAlwaysFive()}</div>
+            </div>
+          </div>
+        </div>
+        <div class="gr-text">${t}</div>
+      </article>
+    `;
+  }).join("");
+
+  /* Carrusel mobile (≤640px) */
+  const mq = window.matchMedia("(max-width:640px)");
+  let idx=0, timer=null, cards=[];
+
+  function measure(){ cards=[...grid.children]; }
+  function leftOf(card){ const first=cards[0]; return card.offsetLeft - first.offsetLeft; }
+
+  function buildDots(){
+    dots.innerHTML = DATA.map((_,i)=>`<span class="gr-dot${i===idx?' is-active':''}" data-i="${i}"></span>`).join("");
+    [...dots.children].forEach(el=> el.addEventListener("click",()=>goTo(+el.dataset.i,true)));
+  }
+  function syncDots(){ [...dots.children].forEach((d,i)=>d.classList.toggle("is-active", i===idx)); }
+
+  function goTo(i, user=false){
+    if(!mq.matches) return;
+    idx = (i + cards.length) % cards.length;
+    grid.scrollTo({ left: leftOf(cards[idx]), behavior: "smooth" });
+    if(user){ pauseThenResume(); }
+    syncDots();
+  }
+  function next(){ goTo(idx+1); }
+  function pauseThenResume(){ clearInterval(timer); timer=setInterval(next, 4000); }
+
+  function onScroll(){
+    const mid = grid.scrollLeft + grid.clientWidth/2;
+    let best=0, bestDist=Infinity;
+    cards.forEach((c,i)=>{
+      const rect=c.getBoundingClientRect();
+      const cMid = grid.scrollLeft + (c.offsetLeft - cards[0].offsetLeft) + rect.width/2;
+      const d=Math.abs(cMid-mid);
+      if(d<bestDist){bestDist=d;best=i;}
+    });
+    if(best!==idx){ idx=best; syncDots(); }
+  }
+
+  function enable(){
+    measure(); buildDots(); dots.style.display="flex";
+    clearInterval(timer); timer=setInterval(next, 4000);
+
+    let startX=0;
+    grid.addEventListener("touchstart", e=>{ startX=e.touches[0].clientX; clearInterval(timer); }, {passive:true});
+    grid.addEventListener("touchend", e=>{
+      const dx=e.changedTouches[0].clientX-startX;
+      if(Math.abs(dx)>40) goTo(dx>0?idx-1:idx+1, true);
+      pauseThenResume();
+    }, {passive:true});
+    grid.addEventListener("scroll", onScroll, {passive:true});
+
+    const ro=new ResizeObserver(()=>{ measure(); goTo(idx); });
+    ro.observe(grid); cards.forEach(c=>ro.observe(c));
+  }
+  function disable(){ dots.style.display="none"; clearInterval(timer); }
+
+  function handle(){ mq.matches ? enable() : disable(); }
+  handle(); mq.addEventListener("change", handle);
+})();
+</script>
+{% endraw %}
+{% schema %}
+{
+  "name": "Reseñas de clientes",
+  "settings": [],
+  "presets": [{"name": "Reseñas de clientes"}]
+}
+{% endschema %}

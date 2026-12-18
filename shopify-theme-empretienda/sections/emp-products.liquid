@@ -1,0 +1,36 @@
+{%- comment -%} Grilla de productos de la home (igual a los "sets" de Empretienda). {%- endcomment -%}
+{%- assign col = section.settings.collection -%}
+{%- if col.products_count > 0 -%}
+<div class="emp-products emp-wrap">
+  {%- if section.settings.title != blank -%}<h2>{{ section.settings.title | escape }}</h2>{%- endif -%}
+  {%- if section.settings.carrusel -%}
+    <div class="emp-carw">
+      <button type="button" class="emp-carw__nav prev" aria-label="Anterior">&#8249;</button>
+      <div class="emp-carousel">
+        {%- for product in col.products limit: section.settings.limit -%}
+          {%- render 'emp-card', product: product, estilo: 'set', marco: true, badge: false -%}
+        {%- endfor -%}
+      </div>
+      <button type="button" class="emp-carw__nav next" aria-label="Siguiente">&#8250;</button>
+    </div>
+  {%- else -%}
+    <div class="emp-grid">
+      {%- for product in col.products limit: section.settings.limit -%}
+        {%- render 'emp-card', product: product, estilo: 'set', marco: true, badge: false -%}
+      {%- endfor -%}
+    </div>
+  {%- endif -%}
+</div>
+{%- endif -%}
+{% schema %}
+{
+  "name": "Grilla de productos",
+  "settings": [
+    {"type": "text", "id": "title", "label": "Título"},
+    {"type": "collection", "id": "collection", "label": "Colección"},
+    {"type": "range", "id": "limit", "label": "Cantidad", "min": 4, "max": 48, "step": 1, "default": 12},
+    {"type": "checkbox", "id": "carrusel", "label": "Mostrar como carrusel", "default": false}
+  ],
+  "presets": [{"name": "Grilla de productos"}]
+}
+{% endschema %}

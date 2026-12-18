@@ -1,0 +1,136 @@
+<footer class="emp-footer">
+  <div class="emp-footer__in emp-wrap">
+    <div>
+      <h4>Medios de pago</h4>
+      <div class="emp-pays">
+        {%- for i in (1..14) -%}
+          {%- assign archivo = 'emp-pago-' | append: i | append: '.png' -%}
+          <img src="{{ archivo | asset_url }}" alt="Medio de pago" loading="lazy">
+        {%- endfor -%}
+      </div>
+      <h4>Medios de envío</h4>
+      <div class="emp-pays">
+        <img src="{{ 'emp-envio-1.png' | asset_url }}" alt="Envío a domicilio" loading="lazy">
+        <img src="{{ 'emp-envio-2.png' | asset_url }}" alt="Retiro en el local" loading="lazy">
+      </div>
+    </div>
+    <div>
+      <h4>Nuestras redes sociales</h4>
+      <div class="emp-social">
+        {%- if section.settings.facebook != blank -%}
+          <a href="{{ section.settings.facebook }}" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24"><path d="M14 8V6.5c0-.8.2-1.2 1.3-1.2H17V2h-2.7C11.3 2 10 3.7 10 6.2V8H7.5v3.3H10V22h4V11.3h2.7L17 8h-3z"/></svg></a>
+        {%- endif -%}
+        {%- if section.settings.twitter != blank -%}
+          <a href="{{ section.settings.twitter }}" target="_blank" rel="noopener" aria-label="Twitter"><svg viewBox="0 0 24 24"><path d="M22 5.9c-.7.3-1.500.5-2.400.6.900-.5 1.500-1.300 1.800-2.300-.8.5-1.700.8-2.600 1a4.100 4.100 0 0 0-7 3.700A11.600 11.600 0 0 1 3.400 4.600a4.100 4.100 0 0 0 1.300 5.500c-.7 0-1.300-.2-1.900-.5 0 2 1.400 3.700 3.300 4.100-.6.2-1.200.2-1.800.1.500 1.600 2 2.800 3.800 2.800A8.200 8.200 0 0 1 2 18.300 11.600 11.600 0 0 0 8.300 20c7.500 0 11.700-6.300 11.700-11.700v-.5c.8-.6 1.500-1.300 2-2z"/></svg></a>
+        {%- endif -%}
+        {%- if section.settings.instagram != blank -%}
+          <a href="{{ section.settings.instagram }}" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24"><path d="M7.500 2h9A5.500 5.500 0 0 1 22 7.500v9a5.500 5.500 0 0 1-5.500 5.500h-9A5.500 5.500 0 0 1 2 16.500v-9A5.500 5.500 0 0 1 7.500 2zm0 2A3.500 3.500 0 0 0 4 7.500v9A3.500 3.500 0 0 0 7.500 20h9a3.500 3.500 0 0 0 3.500-3.500v-9A3.500 3.500 0 0 0 16.500 4h-9zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm5.200-3.400a1.200 1.200 0 1 1 0 2.400 1.200 1.200 0 0 1 0-2.400z"/></svg></a>
+        {%- endif -%}
+        {%- if section.settings.tiktok != blank -%}
+          <a href="{{ section.settings.tiktok }}" target="_blank" rel="noopener" aria-label="TikTok"><svg viewBox="0 0 24 24"><path d="M16.500 2c.3 2.300 1.600 3.900 4 4.100v3.100c-1.400.1-2.700-.3-4-1.100v6.300c0 6.500-7.800 8.400-10.600 3.300-1.600-3.100.1-7.800 5.300-7.900v3.300c-.4.1-.8.2-1.200.3-1.100.4-1.700 1.100-1.500 2.300.3 2.300 4.600 3 4.300-1.500V2h3.700z"/></svg></a>
+        {%- endif -%}
+      </div>
+      <h4>Contacto</h4>
+      {%- if section.settings.email != blank -%}<p><a href="mailto:{{ section.settings.email | escape }}">{{ section.settings.email | escape }}</a></p>{%- endif -%}
+      {%- if section.settings.phone != blank -%}<p><a href="tel:{{ section.settings.phone | escape }}">{{ section.settings.phone | escape }}</a></p>{%- endif -%}
+      {%- if section.settings.address != blank -%}<p>{{ section.settings.address | escape }}</p>{%- endif -%}
+      {%- if section.settings.arrepentimiento != blank -%}<p><a href="{{ section.settings.arrepentimiento }}">› Botón de arrepentimiento</a></p>{%- endif -%}
+      <h4 style="margin-top:18px">Newsletter</h4>
+      {%- form 'customer', class: 'emp-news' -%}
+        <input type="hidden" name="contact[tags]" value="newsletter">
+        <input type="email" name="contact[email]" placeholder="Email" aria-label="Email" required>
+        <button type="submit">Suscribirme</button>
+        {%- if form.posted_successfully? -%}<span class="emp-news__ok">¡Gracias por suscribirte!</span>{%- endif -%}
+      {%- endform -%}
+    </div>
+  </div>
+  <div class="emp-footer__bottom">
+    <div class="emp-wrap">
+      <span>&copy; {{ 'now' | date: '%Y' }} {{ shop.name | escape }}</span>
+      {%- if section.settings.afip != blank -%}
+        <a href="{{ section.settings.afip }}" target="_blank" rel="noopener"><img src="{{ 'emp-afip.jpg' | asset_url }}" alt="Data fiscal" loading="lazy"></a>
+      {%- endif -%}
+    </div>
+  </div>
+</footer>
+
+{%- comment -%} Carrito lateral "Mi carrito" {%- endcomment -%}
+<aside class="emp-cart{% if cart.item_count == 0 %} is-empty{% endif %}" id="emp-cart" aria-label="Mi carrito">
+  <button type="button" class="emp-x" data-emp-close aria-label="Cerrar">&times;</button>
+  <h3>Mi carrito</h3>
+  <div class="emp-cart__empty">
+    <p>El carrito de compras está vacio</p>
+    <a href="{{ routes.all_products_collection_url }}" class="emp-cart__link">Volver a la tienda</a>
+  </div>
+  <div class="emp-cart__full">
+    <ul class="emp-cart__items" id="emp-cart-items"></ul>
+    <p class="emp-cart__row"><span>Subtotal</span><span data-emp-subtotal>{{ cart.items_subtotal_price | money }}</span></p>
+    {%- if section.settings.calc_envio -%}
+      <details class="emp-acc">
+        <summary>Calculá el costo de envío <i class="emp-chev"></i></summary>
+        <form id="emp-ship">
+          <select name="province" class="emp-select" aria-label="Provincia" required>
+            <option value="">Provincia</option>
+            {%- assign provincias = 'Buenos Aires|Ciudad Autónoma de Buenos Aires|Catamarca|Chaco|Chubut|Córdoba|Corrientes|Entre Ríos|Formosa|Jujuy|La Pampa|La Rioja|Mendoza|Misiones|Neuquén|Río Negro|Salta|San Juan|San Luis|Santa Cruz|Santa Fe|Santiago del Estero|Tierra del Fuego|Tucumán' | split: '|' -%}
+            {%- for p in provincias -%}<option value="{{ p }}">{{ p }}</option>{%- endfor -%}
+          </select>
+          <div class="emp-inline">
+            <input type="text" name="zip" class="emp-field" placeholder="Código postal" aria-label="Código postal" inputmode="numeric" required>
+            <button type="submit">Calcular</button>
+          </div>
+          <div class="emp-acc__out" id="emp-ship-out"></div>
+        </form>
+        <select id="emp-countries" hidden>{{ country_option_tags }}</select>
+      </details>
+    {%- endif -%}
+    <details class="emp-acc">
+      <summary>¿Tenés un descuento? <i class="emp-chev"></i></summary>
+      <form id="emp-disc">
+        <div class="emp-inline">
+          <input type="text" name="code" class="emp-field" placeholder="Código de descuento" aria-label="Código de descuento">
+          <button type="submit">Aplicar</button>
+        </div>
+        <p class="emp-acc__out" id="emp-disc-out"></p>
+      </form>
+    </details>
+    <p class="emp-cart__row" data-emp-discount-row hidden><span>Descuento</span><span data-emp-discount></span></p>
+    <p class="emp-cart__row"><strong>Total</strong><strong data-emp-total>{{ cart.total_price | money }}</strong></p>
+    <div class="emp-cart__transf" data-emp-cart-transf hidden>
+      <strong>Pagando con transferencia ahorrás <span data-emp-save style="display:inline;color:inherit"></span></strong>
+      <span>Total con transferencia: <b data-emp-total-transf></b></span>
+    </div>
+    <a href="{{ routes.root_url }}checkout" class="emp-btn emp-btn--full emp-cart__buy">Iniciar compra</a>
+    <a href="#" class="emp-cart__link" data-emp-close>Seguir comprando</a>
+  </div>
+</aside>
+
+{%- if section.settings.whatsapp != blank -%}
+  <a class="emp-wa" href="https://wa.me/{{ section.settings.whatsapp | escape }}" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 32 32"><path d="M16 3C8.800 3 3 8.800 3 16c0 2.300.6 4.500 1.700 6.400L3 29l6.800-1.700c1.900 1 4 1.600 6.200 1.600 7.200 0 13-5.800 13-13S23.200 3 16 3zm0 23.700c-2 0-3.900-.5-5.600-1.500l-.4-.2-4 1 1.100-3.900-.3-.4a10.700 10.700 0 0 1-1.600-5.700C5.200 10 10 5.200 16 5.200S26.800 10 26.800 16 22 26.700 16 26.700zm5.900-8c-.3-.2-1.900-.9-2.200-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.200-.2.2-.4.2-.7.1-.3-.2-1.400-.5-2.600-1.600-1-.9-1.600-1.900-1.800-2.300-.2-.3 0-.5.1-.7l.5-.6c.2-.2.2-.3.3-.5.1-.2.1-.4 0-.6l-1-2.400c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.200 1.100-1.200 2.800s1.200 3.200 1.400 3.500c.2.2 2.400 3.700 5.900 5.200 2.200.9 3 .8 3.600.7.6-.1 1.900-.8 2.100-1.500.3-.7.3-1.400.2-1.500-.1-.2-.3-.2-.6-.4z"/></svg></a>
+{%- endif -%}
+
+{%- if section.settings.cookies -%}
+  <div class="emp-cookie" id="emp-cookie" hidden>
+    <p>Usamos cookies para mejorar la experiencia de nuestros Usuarios. Para más información sobre las cookies y cómo gestionarlas consulta nuestra <a href="{{ shop.privacy_policy.url | default: '/policies/privacy-policy' }}">Política de Privacidad</a>.</p>
+    <button type="button" aria-label="Cerrar">&times;</button>
+  </div>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Pie Empretienda",
+  "settings": [
+    {"type": "text", "id": "facebook", "label": "Facebook", "default": "https://facebook.com/mateandoarg"},
+    {"type": "text", "id": "twitter", "label": "Twitter", "default": "https://twitter.com/mateando_arg"},
+    {"type": "text", "id": "instagram", "label": "Instagram", "default": "https://instagram.com/mateando"},
+    {"type": "text", "id": "tiktok", "label": "TikTok", "default": "https://tiktok.com/@mateandoarg"},
+    {"type": "text", "id": "email", "label": "Email", "default": "info@mateando.com"},
+    {"type": "text", "id": "phone", "label": "Teléfono", "default": "1138487225"},
+    {"type": "text", "id": "address", "label": "Dirección", "default": "Costa Rica 5651, Palermo Hollywood, Capital Federal"},
+    {"type": "url", "id": "arrepentimiento", "label": "Enlace del botón de arrepentimiento"},
+    {"type": "text", "id": "afip", "label": "Enlace de Data Fiscal (AFIP)", "default": "http://qr.afip.gob.ar/?qr=c-rYAvN6QLdJ3aPghuPJMg,,"},
+    {"type": "text", "id": "whatsapp", "label": "WhatsApp (solo números)", "default": "5491138487225"},
+    {"type": "checkbox", "id": "calc_envio", "label": "Calculador de envío en el carrito", "default": true},
+    {"type": "checkbox", "id": "cookies", "label": "Aviso de cookies", "default": true}
+  ]
+}
+{% endschema %}

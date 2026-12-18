@@ -1,0 +1,13 @@
+{
+  "name": "t:sections.footer.name",
+  "type": "footer",
+  "sections": {
+    "emp-footer": {
+      "type": "emp-footer",
+      "settings": {}
+    }
+  },
+  "order": [
+    "emp-footer"
+  ]
+}

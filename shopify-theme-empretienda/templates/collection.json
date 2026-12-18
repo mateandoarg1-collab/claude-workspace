@@ -1,0 +1,14 @@
+{
+  "sections": {
+    "main": {
+      "type": "emp-collection",
+      "settings": {
+        "menu": "emp-productos",
+        "por_pagina": 24
+      }
+    }
+  },
+  "order": [
+    "main"
+  ]
+}
