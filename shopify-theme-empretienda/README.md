@@ -29,6 +29,7 @@ Copia del diseño de https://www.mateandoarg.com (Empretienda) armada sobre un t
 | `sections/emp-related.liquid` | "También te puede gustar" |
 | `sections/emp-collection.liquid` | Categoría con subcategorías, filtros y orden |
 | `sections/emp-search.liquid` | Resultados del buscador |
+| `sections/emp-page.liquid`, `snippets/emp-faq.liquid` | Páginas de texto; las preguntas frecuentes copiadas de Empretienda |
 | `templates/*.json`, `sections/*-group.json` | Qué secciones lleva cada página |
 | `config/settings_schema.json` | Ajustes de Dawn + grupo "Copia Empretienda" |
 | `assets-remotos.json` | Imágenes que van en `assets/` del theme y de dónde salen (logo, marco navideño, banners, medios de pago) |

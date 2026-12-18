@@ -1,0 +1,21 @@
+{%- comment -%} Página de texto con el formato de Empretienda. Si la página de Shopify no tiene contenido y es la de preguntas frecuentes, muestra el texto copiado de Empretienda. {%- endcomment -%}
+<div class="emp-wrap emp-page">
+  <ul class="emp-crumb">
+    <li><a href="{{ routes.root_url }}">Inicio</a></li>
+    <li>{{ page.title | escape }}</li>
+  </ul>
+  <h1 class="emp-page__title">{{ page.title | escape }}</h1>
+  <div class="emp-rte emp-page__content">
+    {%- if page.content != blank -%}
+      {{ page.content }}
+    {%- elsif page.handle == 'preguntas-frecuentes' -%}
+      {%- render 'emp-faq' -%}
+    {%- endif -%}
+  </div>
+</div>
+{% schema %}
+{
+  "name": "Página de texto",
+  "settings": []
+}
+{% endschema %}
