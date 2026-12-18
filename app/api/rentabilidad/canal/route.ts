@@ -4,6 +4,7 @@ import { getAuth } from '@/lib/sheets';
 import { RECARGO } from '@/lib/anuncios';
 import { CORTE_CAJA } from '@/lib/localCajaPeriodo';
 import { sucursalDe, type Sucursal } from '@/lib/localSucursal';
+import { catalogo, equivalencias, type Producto } from '@/lib/stock';
 import { margenConCosto } from '@/lib/margenConCosto';
 
 export const dynamic = 'force-dynamic';
@@ -107,10 +108,12 @@ const plata = (x: unknown) => {
 };
 async function mayorista(desde: string, hasta: string) {
   const s = sheets();
-  const [meta, prod, pauta] = await Promise.all([
+  const [meta, prod, pauta, cat, eqs] = await Promise.all([
     s.spreadsheets.get({ spreadsheetId: MAYORISTA, fields: 'sheets.properties.title' }),
     get(MAYORISTA, "'App Productos'!A2:G"),
     pautaMayorista(desde, hasta),
+    catalogo().catch(() => [] as Producto[]),
+    equivalencias().catch(() => new Map<string, [string, number][]>()),
   ]);
   const titulos = (meta.data.sheets ?? []).map((h) => String(h.properties?.title ?? ''));
   const costoDe = new Map(prod.map((f) => [String(f[0]).trim().toLowerCase(), Number(f[2]) || 0]));
@@ -124,6 +127,21 @@ async function mayorista(desde: string, hasta: string) {
     // (p. ej. «RANCHERO NEGRO» $68.204). Si el propio supera 1,5× el del producto del catálogo, vale el del catálogo.
     if (fecha >= '2026-11-01' && cat && propio > cat * 1.5) return cat;
     return propio || cat;
+  };
+  // Respaldo (Juampi, 17-dic-2026: «en mi planilla Costos está»): si App Productos no tiene el producto, el costo sale
+  // de Costos JP: 1) su equivalencia Mayorista (Stock Equivalencias → SKUs); 2) el producto de Costos JP con el mismo
+  // nombre; 3) el más parecido: el que tiene casi todas las palabras de la venta (≥ 75%, al menos 2) y sin empate.
+  const costoSku = new Map(cat.map((p) => [p.sku, p.costo ?? 0]));
+  const palabras = (t: string) => sinTilde(t).split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+  const costoJP = (nombre: string) => {
+    const eq = [...eqs].find(([k]) => k.startsWith('Mayorista|') && sinTilde(k.slice(10)) === sinTilde(nombre))?.[1];
+    if (eq?.length && eq.every(([sku]) => costoSku.get(sku))) return eq.reduce((t, [sku, n]) => t + n * (costoSku.get(sku) ?? 0), 0);
+    const igual = cat.find((p) => p.costo && sinTilde(p.nombre) === sinTilde(nombre));
+    if (igual) return igual.costo ?? 0;
+    const ws = palabras(nombre);
+    const puntajes = cat.filter((p) => p.costo).map((p) => { const pw = new Set(palabras(p.nombre)); return { p, n: ws.filter((w) => pw.has(w)).length }; })
+      .filter((x) => x.n >= 2 && x.n / ws.length >= 0.75).sort((a, b) => b.n - a.n);
+    return puntajes.length && (puntajes.length === 1 || puntajes[0].n > puntajes[1].n) ? puntajes[0].p.costo ?? 0 : 0;
   };
   const GRABADO = costoDe.get('personalización (grabado láser)') ?? 1100;
   // meses del rango → pestañas
@@ -153,7 +171,7 @@ async function mayorista(desde: string, hasta: string) {
       } else if (!a && !actual.vendedor && r[1]) actual.vendedor = String(r[1]).trim();
       const q = Number(String(r[2] ?? '').replace(/\D/g, '')) || 0, nombre = String(r[3] ?? '').trim();
       if (q && nombre) {
-        const c = costo(nombre, actual.fecha);
+        const c = costo(nombre, actual.fecha) || costoJP(nombre);
         if (!c) actual.sinCosto.push(nombre);
         actual.costo += q * (c + (String(r[4]).toUpperCase() === 'TRUE' ? GRABADO : 0));
       }
