@@ -1,0 +1,180 @@
+{%- comment -%}
+  Listas de productos copiadas de Empretienda. Vive en la plantilla del buscador:
+    /search?q=cat-<categoria>   muestra esa categoría (cat-todos = todos los productos)
+    /search?q=<texto>           busca por nombre entre los productos copiados
+  Cada bloque es una lista de hasta 150 productos (tres tandas de 50). Los bloques los arma catalogo/armar-theme.mjs.
+  Si "Usar el catálogo copiado de Empretienda" está apagado, el buscador usa el de Shopify.
+{%- endcomment -%}
+{%- liquid
+  assign t = search.terms | downcase | strip
+  assign pref = t | slice: 0, 4
+  assign cat = ''
+  if pref == 'cat-'
+    assign cat = t | remove_first: 'cat-'
+  endif
+  assign modo = section.settings.modo
+  assign nombre = ''
+  assign ruta = ''
+  assign hijos = ''
+  assign hay = false
+-%}
+{%- capture cards -%}
+  {%- if cat != '' -%}
+    {%- if modo == 'buscar' and cat == 'todos' -%}
+      {%- liquid
+        assign hay = true
+        assign nombre = 'Productos'
+        assign hijos = section.settings.tops
+      -%}
+      {%- for block in section.blocks -%}
+        {%- for product in block.settings.p1 -%}{%- render 'emp-card', product: product, estilo: 'feed', marco: false, badge: true -%}{%- endfor -%}
+      {%- endfor -%}
+    {%- elsif modo == 'categorias' -%}
+      {%- for block in section.blocks -%}
+        {%- if block.settings.handle == cat -%}
+          {%- liquid
+            assign hay = true
+            assign nombre = block.settings.nombre
+            assign ruta = block.settings.ruta
+            assign hijos = block.settings.hijos
+          -%}
+          {%- for product in block.settings.p1 -%}{%- render 'emp-card', product: product, estilo: 'feed', marco: false, badge: true -%}{%- endfor -%}
+          {%- for product in block.settings.p2 -%}{%- render 'emp-card', product: product, estilo: 'feed', marco: false, badge: true -%}{%- endfor -%}
+          {%- for product in block.settings.p3 -%}{%- render 'emp-card', product: product, estilo: 'feed', marco: false, badge: true -%}{%- endfor -%}
+          {%- break -%}
+        {%- endif -%}
+      {%- endfor -%}
+    {%- endif -%}
+  {%- elsif modo == 'buscar' and settings.emp_catalogo and search.performed -%}
+    {%- assign palabras = t | handleize | split: '-' -%}
+    {%- for block in section.blocks -%}
+      {%- for product in block.settings.p1 -%}
+        {%- liquid
+          assign tt = product.title | handleize
+          assign ok = true
+          for w in palabras
+            unless tt contains w
+              assign ok = false
+              break
+            endunless
+          endfor
+        -%}
+        {%- if ok -%}{%- render 'emp-card', product: product, estilo: 'feed', marco: false, badge: true -%}{%- endif -%}
+      {%- endfor -%}
+    {%- endfor -%}
+  {%- endif -%}
+{%- endcapture -%}
+
+{%- if hay -%}
+  <div class="emp-wrap emp-col" data-emp-cat="{{ cat | escape }}">
+    <div class="emp-col__top">
+      <ul class="emp-crumb">
+        <li><a href="{{ routes.root_url }}">Inicio</a></li>
+        {%- if ruta == blank -%}
+          <li>{{ nombre | escape }}</li>
+        {%- else -%}
+          {%- assign pasos = ruta | split: ';' -%}
+          {%- for paso in pasos -%}
+            {%- assign par = paso | split: '|' -%}
+            {%- if forloop.last -%}<li>{{ par[1] | escape }}</li>{%- else -%}<li><a href="{{ routes.search_url }}?q=cat-{{ par[0] }}">{{ par[1] | escape }}</a></li>{%- endif -%}
+          {%- endfor -%}
+        {%- endif -%}
+      </ul>
+      <select class="emp-select" data-emp-orden aria-label="Ordenar productos">
+        <option value="0">Más nuevo a más viejo</option>
+        <option value="1">Más viejo a más nuevo</option>
+        <option value="2">Precio menor a mayor</option>
+        <option value="3">Precio mayor a menor</option>
+      </select>
+    </div>
+    <div class="emp-col__body">
+      <aside class="emp-side">
+        <h1>{{ nombre | escape }}</h1>
+        {%- if hijos != blank -%}
+          <ul class="emp-side__subs">
+            {%- assign subs = hijos | split: ';' -%}
+            {%- for s in subs -%}
+              {%- assign par = s | split: '|' -%}
+              <li><a href="{{ routes.search_url }}?q=cat-{{ par[0] }}"{% if par[0] == cat %} aria-current="page"{% endif %}>{{ par[1] | escape }}</a></li>
+            {%- endfor -%}
+          </ul>
+        {%- endif -%}
+      </aside>
+      <div>
+        {%- if cards != blank -%}
+          <div class="emp-grid" data-emp-grid>{{ cards }}</div>
+        {%- else -%}
+          <p class="emp-empty">No hay productos en esta categoría.</p>
+        {%- endif -%}
+      </div>
+    </div>
+  </div>
+{%- elsif modo == 'buscar' and cat != '' -%}
+  <p class="emp-wrap emp-empty" data-emp-nocat hidden style="padding-top:30px">No encontramos esa categoría.</p>
+  <script>if(!document.querySelector('[data-emp-cat]'))document.querySelector('[data-emp-nocat]').hidden=false;</script>
+{%- elsif modo == 'buscar' -%}
+  <div class="emp-wrap emp-col">
+    <ul class="emp-crumb">
+      <li><a href="{{ routes.root_url }}">Inicio</a></li>
+      <li>Búsqueda</li>
+    </ul>
+    {%- if search.performed == false -%}
+      <h1 class="emp-col__t">Buscar</h1>
+      <form action="{{ routes.search_url }}" method="get" role="search" class="emp-search" style="margin-bottom:40px">
+        <input type="hidden" name="type" value="product">
+        <input type="search" name="q" placeholder="Buscar..." aria-label="Buscar">
+        <button type="submit" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16a6.47 6.47 0 0 0 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg></button>
+      </form>
+    {%- elsif settings.emp_catalogo -%}
+      <h1 class="emp-col__t">Resultados para “{{ search.terms | escape }}”</h1>
+      {%- if cards != blank -%}
+        <div class="emp-grid">{{ cards }}</div>
+      {%- else -%}
+        <p class="emp-empty">No encontramos productos para esa búsqueda.</p>
+      {%- endif -%}
+    {%- else -%}
+      {%- paginate search.results by 24 -%}
+        <h1 class="emp-col__t">Resultados para “{{ search.terms | escape }}”</h1>
+        {%- if search.results_count == 0 -%}
+          <p class="emp-empty">No encontramos productos para esa búsqueda.</p>
+        {%- else -%}
+          <div class="emp-grid">
+            {%- for item in search.results -%}
+              {%- if item.object_type == 'product' -%}
+                {%- render 'emp-card', product: item, estilo: 'feed', marco: false, badge: true -%}
+              {%- endif -%}
+            {%- endfor -%}
+          </div>
+          {%- if paginate.pages > 1 -%}
+            <nav class="emp-pag" aria-label="Páginas">{{ paginate | default_pagination: next: '›', previous: '‹' }}</nav>
+          {%- endif -%}
+        {%- endif -%}
+      {%- endpaginate -%}
+    {%- endif -%}
+  </div>
+{%- endif -%}
+{% schema %}
+{
+  "name": "Listas de Empretienda",
+  "max_blocks": 50,
+  "settings": [
+    {"type": "select", "id": "modo", "label": "Qué muestra", "options": [{"value": "categorias", "label": "Categorías"}, {"value": "buscar", "label": "Buscador y todos los productos"}], "default": "categorias"},
+    {"type": "textarea", "id": "tops", "label": "Categorías principales (enlace|NOMBRE;...)"}
+  ],
+  "blocks": [
+    {
+      "type": "lista",
+      "name": "Lista",
+      "settings": [
+        {"type": "text", "id": "handle", "label": "Enlace"},
+        {"type": "text", "id": "nombre", "label": "Nombre"},
+        {"type": "textarea", "id": "ruta", "label": "Ruta (enlace|NOMBRE;...)"},
+        {"type": "textarea", "id": "hijos", "label": "Subcategorías (enlace|NOMBRE;...)"},
+        {"type": "product_list", "id": "p1", "label": "Productos 1 a 50", "limit": 50},
+        {"type": "product_list", "id": "p2", "label": "Productos 51 a 100", "limit": 50},
+        {"type": "product_list", "id": "p3", "label": "Productos 101 a 150", "limit": 50}
+      ]
+    }
+  ]
+}
+{% endschema %}

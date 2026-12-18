@@ -1,5 +1,5 @@
 {%- comment -%} "También te puede gustar": productos recomendados por Shopify, cargados aparte para no frenar la ficha. {%- endcomment -%}
-<div class="emp-related emp-wrap" data-emp-related data-url="{{ routes.product_recommendations_url }}?section_id={{ section.id }}&product_id={{ product.id }}&limit={{ section.settings.limit }}">
+<div class="emp-related emp-wrap" data-emp-related{% if product.metafields.emp.cat.value != blank %} data-cat="{{ product.metafields.emp.cat.value | escape }}" data-h="{{ product.handle }}" data-titulo="{{ section.settings.title | escape }}" data-limite="{{ section.settings.limit }}" data-cat-url="{{ routes.search_url }}?q=cat-{{ product.metafields.emp.cat.value | url_encode }}"{% endif %} data-url="{{ routes.product_recommendations_url }}?section_id={{ section.id }}&product_id={{ product.id }}&limit={{ section.settings.limit }}">
   {%- if recommendations.performed and recommendations.products_count > 0 -%}
     <h2>{{ section.settings.title | escape }}</h2>
     <div class="emp-carw">

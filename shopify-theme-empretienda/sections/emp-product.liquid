@@ -43,7 +43,10 @@
     <div class="emp-pdp__sticky">
       <ul class="emp-crumb">
         <li><a href="{{ routes.root_url }}">Inicio</a></li>
-        {%- if col -%}<li><a href="{{ col.url }}">{{ col.title | escape }}</a></li>{%- endif -%}
+        {%- assign ecat = product.metafields.emp.cat.value -%}
+        {%- if ecat != blank -%}
+          <li><a href="{{ routes.search_url }}?q=cat-{{ ecat }}">{{ product.metafields.emp.catn.value | default: ecat | replace: '-', ' ' | upcase | escape }}</a></li>
+        {%- elsif col -%}<li><a href="{{ col.url }}">{{ col.title | escape }}</a></li>{%- endif -%}
         <li>{{ product.title | escape }}</li>
       </ul>
       <h1 class="emp-pdp__title">{{ product.title | escape }}</h1>
@@ -78,13 +81,38 @@
         {%- unless product.has_only_default_variant -%}
           <div class="emp-opts">
             {%- for option in product.options_with_values -%}
-              <label>{{ option.name | escape }}
-                <select class="emp-select" data-emp-opt="{{ forloop.index0 }}">
-                  {%- for value in option.values -%}
-                    <option value="{{ value | escape }}"{% if option.selected_value == value %} selected{% endif %}>{{ value | escape }}</option>
-                  {%- endfor -%}
-                </select>
-              </label>
+              {%- assign oi = forloop.index0 -%}
+              {%- assign partes = option.name | split: ' + ' -%}
+              {%- if partes.size > 1 -%}
+                {%- comment -%} Empretienda tiene más de 3 atributos: en Shopify van unidos ("A + B" / "va · vb") y acá se muestran separados. {%- endcomment -%}
+                {%- assign elegido = option.selected_value | append: '' | split: ' · ' -%}
+                {%- for parte in partes -%}
+                  {%- assign k = forloop.index0 -%}
+                  {%- assign vistos = '|' -%}
+                  <label>{{ parte | escape }}
+                    <select class="emp-select" data-emp-opt="{{ oi }}">
+                      {%- for value in option.values -%}
+                        {%- assign trozos = value | append: '' | split: ' · ' -%}
+                        {%- assign val = trozos[k] -%}
+                        {%- assign marca = val | append: '|' -%}
+                        {%- assign buscar = '|' | append: marca -%}
+                        {%- unless vistos contains buscar -%}
+                          {%- assign vistos = vistos | append: marca -%}
+                          <option value="{{ val | escape }}"{% if elegido[k] == val %} selected{% endif %}>{{ val | escape }}</option>
+                        {%- endunless -%}
+                      {%- endfor -%}
+                    </select>
+                  </label>
+                {%- endfor -%}
+              {%- else -%}
+                <label>{{ option.name | escape }}
+                  <select class="emp-select" data-emp-opt="{{ oi }}">
+                    {%- for value in option.values -%}
+                      <option value="{{ value | escape }}"{% if option.selected_value == value %} selected{% endif %}>{{ value | escape }}</option>
+                    {%- endfor -%}
+                  </select>
+                </label>
+              {%- endif -%}
             {%- endfor -%}
           </div>
         {%- endunless -%}

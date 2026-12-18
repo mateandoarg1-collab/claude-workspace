@@ -1,0 +1,19 @@
+{
+ "catalogo_del": "2026-12-18T04:04:56.593Z",
+ "excluidos": [
+  {
+   "emp": 29963777,
+   "nombre": "black friday",
+   "precio": 1
+  }
+ ],
+ "productos": 227,
+ "variantes": 1235,
+ "fotos": 944,
+ "variantes_sin_stock": 271,
+ "productos_con_atributos_unidos": 26,
+ "categorias": 53,
+ "listas": 67,
+ "lista_mas_larga": 114,
+ "problemas": []
+}

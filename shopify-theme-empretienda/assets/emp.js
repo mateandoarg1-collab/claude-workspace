@@ -224,7 +224,11 @@
     };
     $$('[data-emp-opt]', P).forEach(function (s) {
       s.addEventListener('change', function () {
-        var chosen = $$('[data-emp-opt]', P).map(function (x) { return x.value; });
+        var chosen = [];
+        $$('[data-emp-opt]', P).forEach(function (x) {
+          var i = +x.getAttribute('data-emp-opt');
+          chosen[i] = chosen[i] === undefined ? x.value : chosen[i] + ' \u00b7 ' + x.value;
+        });
         var v = vars.filter(function (x) { return x.options.every(function (val, i) { return val === chosen[i]; }); })[0];
         if (!v) { if (btn) { btn.disabled = true; btn.textContent = 'No disponible'; } return; }
         idIn.value = v.id;
@@ -271,13 +275,44 @@
 
   /* ---------- "También te puede gustar" ---------- */
   var rel = $('[data-emp-related]');
-  if (rel && rel.getAttribute('data-url') && !rel.children.length) {
+  if (rel && rel.getAttribute('data-cat')) {
+    /* Producto copiado de Empretienda: mostramos otros de su misma categoría. */
+    fetch(rel.getAttribute('data-cat-url'), { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (t) {
+      var d = new DOMParser().parseFromString(t, 'text/html');
+      var yo = rel.getAttribute('data-h'), max = +rel.getAttribute('data-limite') || 8;
+      var cs = $$('[data-emp-grid] .emp-card', d).filter(function (c) { return c.getAttribute('data-h') !== yo; }).slice(0, max);
+      if (!cs.length) return;
+      var h = '<h2>' + esc(rel.getAttribute('data-titulo')) + '</h2><div class="emp-carw"><button type="button" class="emp-carw__nav prev" aria-label="Anterior">&#8249;</button><div class="emp-carousel">';
+      cs.forEach(function (c) {
+        $$('.emp-card__offer:not(.emp-card__nostock)', c).forEach(function (b) { b.remove(); });
+        h += c.outerHTML;
+      });
+      rel.innerHTML = h + '</div><button type="button" class="emp-carw__nav next" aria-label="Siguiente">&#8250;</button></div>';
+    }).catch(function () { /* sin relacionados */ });
+  } else if (rel && rel.getAttribute('data-url') && !rel.children.length) {
     fetch(rel.getAttribute('data-url')).then(function (r) { return r.text(); }).then(function (t) {
       var d = D.createElement('div');
       d.innerHTML = t;
       var n = $('[data-emp-related]', d);
       if (n && n.children.length) rel.innerHTML = n.innerHTML;
     }).catch(function () { /* sin recomendaciones */ });
+  }
+
+  /* ---------- Orden de una categoría copiada de Empretienda ---------- */
+  var ord = $('[data-emp-orden]'), grid = $('[data-emp-grid]');
+  if (ord && grid) {
+    var cards = $$('.emp-card', grid);
+    cards.forEach(function (c, i) { c.empPos = i; });
+    ord.addEventListener('change', function () {
+      var m = +ord.value;
+      cards.slice().sort(function (a, b) {
+        var pa = +a.getAttribute('data-precio'), pb = +b.getAttribute('data-precio');
+        if (m === 1) return b.empPos - a.empPos;
+        if (m === 2) return pa - pb || a.empPos - b.empPos;
+        if (m === 3) return pb - pa || a.empPos - b.empPos;
+        return a.empPos - b.empPos;
+      }).forEach(function (c) { grid.appendChild(c); });
+    });
   }
 
   /* ---------- Aviso de cookies ---------- */

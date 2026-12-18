@@ -14,9 +14,10 @@
   endif
   assign resto = 100 | minus: settings.emp_transf
 -%}
-<div class="emp-card{% if estilo == 'feed' %} emp-card--feed{% endif %}">
+<div class="emp-card{% if estilo == 'feed' %} emp-card--feed{% endif %}" data-precio="{{ product.price }}" data-h="{{ product.handle }}">
   <a href="{{ product.url }}" class="emp-card__img{% if marco and settings.emp_marco %} emp-marco{% endif %}">
-    {%- if badge and off > 0 -%}<span class="emp-card__offer">{{ off }}% OFF</span>{%- endif -%}
+    {%- if product.available == false -%}<span class="emp-card__offer emp-card__nostock">SIN STOCK</span>
+    {%- elsif badge and off > 0 -%}<span class="emp-card__offer">{{ off }}% OFF</span>{%- endif -%}
     {%- if product.featured_image -%}
       {{ product.featured_image | image_url: width: 600 | image_tag: loading: 'lazy', alt: product.title, widths: '300,450,600', sizes: '(min-width: 960px) 280px, 50vw' }}
     {%- endif -%}

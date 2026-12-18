@@ -371,3 +371,7 @@ body.emp-cart-open .emp-cart{transform:none}
 .emp-sticky-atc svg{flex:0 0 auto;width:17px;height:17px;fill:currentColor}
 }
 @media(prefers-reduced-motion:reduce){.emp-pill--xmas,.emp-pill--xmas::after{animation:none}}
+
+/* ---------- Catálogo copiado de Empretienda ---------- */
+.emp-card__nostock{right:auto;left:0;background:#555}
+.emp-side__subs a[aria-current]{font-weight:500;text-decoration:underline}

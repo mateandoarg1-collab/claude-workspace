@@ -66,7 +66,20 @@
         "title": "Descuentos Navideños! 40% OFF",
         "collection": "destacados",
         "limit": 12,
-        "carrusel": false
+        "carrusel": false,
+        "productos": [
+          "emp-set-vaca-rose-quartz-ranchero-termo-mateando-rose-quartz-1-l-bombilla",
+          "emp-kit-matero-capri-termo-y-mate-ranchero-rosa-c-yerbera-gamuza",
+          "emp-set-mate-vaca-ranchero-rosa-termo-mateando-rosa-quartz-750-ml-bombilla",
+          "emp-kit-matero-mateando-termo-1-l-mate-rosa-c-bombilla",
+          "emp-set-vaca-ranchero-rosa-termo-mateando-rose-quartz-1-l-yerbera-gamuza-bombilla",
+          "emp-kit-matero-tote-termo-y-mate-rose-quartz-c-yerbera-gamuza",
+          "emp-set-vaca-ranchero-40-rose-quartz-termo-mateando-1-l-bombilla",
+          "emp-set-matero-imperial-con-piel-termo-mateando-y-yerbera",
+          "emp-kit-matero-capri-termo-y-mate-rose-quartz-c-yerbera-gamuza",
+          "emp-nuevo-mate-listo-autocebante-mateando-rosa",
+          "emp-set-vaca-ranchero-termo-mateando-blanco-750-ml-yerbera-gamuza-bombilla"
+        ]
       }
     },
     "set2": {
@@ -75,7 +88,21 @@
         "title": "",
         "collection": "set-materos",
         "limit": 12,
-        "carrusel": false
+        "carrusel": false,
+        "productos": [
+          "emp-set-bolso-matero-capri-yerbera",
+          "emp-4x1-camionero-de-algarrobograbadobombillayerbera",
+          "emp-mate-vaca-ranchero-40-rose-quartz",
+          "emp-3x1-mate-ranchero-bombilla-yerbera-gamuza",
+          "emp-kit-matero-office-roma-termo-negro-1lt-y-mate-acero-c-yerbera-gamuza-bombilla",
+          "emp-3x1-mate-imperial-de-algarrobo-rustico-bombillayerbera",
+          "emp-kit-matero-tote-termo-beige-1-lt-y-mate-ranchero-c-yerbera-gamuza",
+          "emp-termo-mateando-classic-1lt-rosa-quartz",
+          "emp-set-vaca-ranchero-40-rose-quartz-termo-mateando-750-ml-bombilla",
+          "emp-set-vaca-ranchero-termo-mateando-blanco-750-ml-yerbera-gamuza-bombilla",
+          "emp-nuevo-mate-listo-autocebante-mateando-blanco",
+          "emp-3x1-mate-ranchero-black-bombilla-yerbera-gamuza-black"
+        ]
       }
     },
     "set3": {
@@ -84,7 +111,13 @@
         "title": "NUEVA! MATERA ROMA",
         "collection": "materas",
         "limit": 9,
-        "carrusel": true
+        "carrusel": true,
+        "productos": [
+          "emp-kit-matero-roma-termo-1lt-y-mate-ranchero-rosa-c-yerbera-gamuza-bombilla",
+          "emp-kit-matero-office-roma-termo-negro-1lt-y-mate-acero-c-yerbera-gamuza-bombilla",
+          "emp-kit-matero-roma-termo-rose-quartz-1lt-y-mate-acero-c-yerbera-gamuza-bombilla",
+          "emp-kit-matero-roma-termo-1lt-y-mate-ranchero-40-rose-quartz-c-yerbera-gamuza"
+        ]
       }
     },
     "set4": {
@@ -93,7 +126,21 @@
         "title": "",
         "collection": "mates",
         "limit": 12,
-        "carrusel": false
+        "carrusel": false,
+        "productos": [
+          "emp-set-vaca-ranchero-termo-mateando-beige-1-l-bombilla",
+          "emp-set-vaca-ranchero-termo-mateando-rose-quartz-1-l-bombilla",
+          "emp-set-rosa-mate-ranchero-40-termo-rosa-mateando-1lt-yerbera-y-azucarera",
+          "emp-canasta-matera-cuero-porta-termo-reforzada-premium-negro",
+          "emp-set-mate-vaca-ranchero-black-termo-mateando-1-l-bombilla",
+          "emp-set-vaca-ranchero-termo-mateando-rose-quartz-1-l-yerbera-gamuza-bombilla",
+          "emp-mate-mateando-flow-de-acero-termico-236-ml-con-tapa-antiderrame-rosa",
+          "emp-kit-matero-mateando-termo-1-l-mate-negro-c-bombilla",
+          "emp-mate-imperial-premium-algarrobo",
+          "emp-mate-torpedo-premium",
+          "emp-termo-mateando-slim-750-ml-negro",
+          "emp-mate-vaca-ranchero"
+        ]
       }
     },
     "set5": {
@@ -102,7 +149,21 @@
         "title": "",
         "collection": "linea-mateando",
         "limit": 12,
-        "carrusel": false
+        "carrusel": false,
+        "productos": [
+          "emp-kit-matero-roma-termo-rose-quartz-1lt-y-mate-acero-c-yerbera-gamuza-bombilla",
+          "emp-kit-matero-roma-termo-1lt-y-mate-ranchero-rosa-c-yerbera-gamuza-bombilla",
+          "emp-nuevo-mate-listo-autocebante-mateando-blanco",
+          "emp-canasta-matera-cuero-porta-termo-reforzada-premium-marron",
+          "emp-termo-mateando-slim-750-ml-rosa",
+          "emp-set-mate-vaca-ranchero-termo-mateando-1-l-blanco-bombilla",
+          "emp-termo-mateando-classic-1lt-negro",
+          "emp-nuevo-termo-mateando-slim-750-ml-beige",
+          "emp-termo-mateando-classic-1lt-blanco",
+          "emp-termo-mateando-slim-750-ml-blanco",
+          "emp-set-mate-vaca-ranchero-black-termo-mateando-750-ml-bombilla",
+          "emp-almohada-matera"
+        ]
       }
     },
     "set6": {
@@ -111,7 +172,19 @@
         "title": "",
         "collection": "rosa-addict",
         "limit": 12,
-        "carrusel": false
+        "carrusel": false,
+        "productos": [
+          "emp-mate-imperial-de-algarrobo-forrado-en-cuero",
+          "emp-tote-matera-mateando",
+          "emp-box-imperial-algarrobo-grabado-claro",
+          "emp-mochila-mateando-outdoor-camuflada",
+          "emp-mochila-mateando-outdoor",
+          "emp-bolso-matero-ibiza",
+          "emp-bolso-matero-bali",
+          "emp-mate-imperial-premium-con-piel-vaca",
+          "emp-nuevo-mate-coquito-criollo",
+          "emp-set-matero-imperial-con-piel-termo-mateando-y-yerbera"
+        ]
       }
     },
     "set7": {
@@ -120,7 +193,20 @@
         "title": "",
         "collection": "bombillas",
         "limit": 11,
-        "carrusel": false
+        "carrusel": false,
+        "productos": [
+          "emp-mate-algarrobo-sol-de-mayo-argentino",
+          "emp-mate-imperial-premium-personalizado",
+          "emp-yerbera-gamuza-marron-suela",
+          "emp-mate-camionero-con-interior-de-ceramica",
+          "emp-termo-mateando-slim-750-ml-rosa",
+          "emp-yerbera-gamuza-negra",
+          "emp-mate-imperial-deluxe-negro",
+          "emp-mate-imperial-deluxe-blanco",
+          "emp-mate-imperial-premium-guarda-abstracta",
+          "emp-mate-imperial-premium-guarda-pampa",
+          "emp-mate-mateando-flow-de-acero-termico-236-ml-con-tapa-antiderrame-negro"
+        ]
       }
     },
     "set8": {
@@ -129,7 +215,16 @@
         "title": "",
         "collection": "acero",
         "limit": 7,
-        "carrusel": false
+        "carrusel": false,
+        "productos": [
+          "emp-mate-camionero-de-algarrobo-personalizado",
+          "emp-mate-imperial-premium-personalizado",
+          "emp-mate-imperial-algarrobo-encerado-personalizado",
+          "emp-mate-imperial-premium-algarrobo-personalizado",
+          "emp-mate-camionero-con-interior-de-ceramica-personalizado",
+          "emp-mate-camionero-de-algarrobo-encerado-personalizado",
+          "emp-mate-camionero-premium-personalizado"
+        ]
       }
     },
     "set9": {
@@ -138,7 +233,17 @@
         "title": "KIT MATEROS MATEANDO",
         "collection": "set-materos",
         "limit": 8,
-        "carrusel": false
+        "carrusel": false,
+        "productos": [
+          "emp-kit-matero-mateando-termo-750-ml-mate-rosa-c-bombilla",
+          "emp-kit-matero-mateando-termo-750-ml-mate-blanco-c-bombilla",
+          "emp-kit-matero-mateando-termo-750-ml-mate-negro-c-bombilla",
+          "emp-kit-matero-mateando-termo-1-l-mate-rosa-c-bombilla",
+          "emp-kit-matero-mateando-termo-1-l-mate-beige-c-bombilla",
+          "emp-kit-matero-mateando-termo-1-l-mate-blanco-c-bombilla",
+          "emp-kit-matero-mateando-termo-1-l-mate-negro-c-bombilla",
+          "emp-kit-matero-mateando-termo-750-ml-mate-beige-c-bombilla"
+        ]
       }
     },
     "reviews": {

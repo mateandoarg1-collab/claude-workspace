@@ -44,7 +44,12 @@
   <button type="button" class="emp-burger" data-emp-open="menu" aria-label="Abrir menú"><span></span></button>
   <ul class="emp-menu">
     <li><a href="{{ routes.root_url }}">Inicio</a></li>
-    {%- if prod.links.size > 0 -%}
+    {%- if settings.emp_catalogo -%}
+      <li class="has-sub">
+        <a href="{{ routes.search_url }}?q=cat-todos">Productos <i class="emp-chev"></i></a>
+        <ul class="sub">{%- render 'emp-cats-desk' -%}</ul>
+      </li>
+    {%- elsif prod.links.size > 0 -%}
       <li class="has-sub">
         <a href="{{ routes.all_products_collection_url }}">Productos <i class="emp-chev"></i></a>
         <ul class="sub">
@@ -90,7 +95,17 @@
   <button type="button" class="emp-x" data-emp-close aria-label="Cerrar">&times;</button>
   <ul>
     <li><a href="{{ routes.root_url }}">Inicio</a></li>
-    {%- if prod.links.size > 0 -%}
+    {%- if settings.emp_catalogo -%}
+      <li>
+        <details>
+          <summary>Productos</summary>
+          <ul>
+            <li><a href="{{ routes.search_url }}?q=cat-todos">Ver todo en Productos</a></li>
+            {%- render 'emp-cats-mob' -%}
+          </ul>
+        </details>
+      </li>
+    {%- elsif prod.links.size > 0 -%}
       <li>
         <details>
           <summary>Productos</summary>
