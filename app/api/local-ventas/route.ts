@@ -2,7 +2,9 @@ import { google } from 'googleapis';
 import { getAuth } from '@/lib/sheets';
 import { agregarMovimiento } from '@/lib/localEfectivo';
 import { getPagosLocal, getSucursalesMP } from '@/lib/mercadopago';
-import { nroTxt, siguienteNroSuc, sucursalDe, type Sucursal } from '@/lib/localSucursal';
+import { after } from 'next/server';
+import { SUCURSALES, nroTxt, siguienteNroSuc, sucursalDe, type Sucursal } from '@/lib/localSucursal';
+import { avisarTelegram } from '@/lib/telegram';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +41,15 @@ async function moverEfectivo(pagos: Parte[], tipo: 'Ingreso' | 'Egreso', detalle
   }
 }
 const txt = (x: unknown, max: number) => String(x ?? '').slice(0, max);
+const plata = (x: unknown) => '$' + n(x).toLocaleString('es-AR');
+// Aviso al celular de Juampi por cada venta y anulación (lib/telegram, 18-dic-2026), con lo vendido hoy en esa sucursal.
+function avisoVenta(f: unknown[], todas: unknown[][], anulada = false) {
+  const suc = sucursalDe(f[20]), nom = SUCURSALES[suc].nombre, nro = nroTxt(f[0], f[20], f[22]);
+  const hoy = todas.filter((x) => x[0] && x[2] === f[2] && sucursalDe(x[20]) === suc && x[14] !== 'anulada' && !(anulada && n(x[0]) === n(f[0])));
+  const dia = `Hoy en ${nom}: ${plata(hoy.reduce((s, x) => s + n(x[10]), 0))} · ${hoy.length} venta${hoy.length === 1 ? '' : 's'}`;
+  if (anulada) return `❌ Anulada ${nro} · ${nom} · ${plata(f[10])}\n${dia}`;
+  return `💰 ${nro} · ${nom} · ${plata(f[10])}\n${f[5]} · ${f[4]}\n${String(f[12] ?? '').split(' | ').join('\n')}\n${dia}`;
+}
 
 export async function OPTIONS() { return new Response(null, { headers: CORS }); }
 
@@ -107,6 +118,7 @@ export async function POST(req: Request) {
       await sheets().spreadsheets.values.update({ spreadsheetId: ID, range: `'${HOJA}'!O${i + 2}`, valueInputOption: 'RAW', requestBody: { values: [['anulada']] } });
       // si fue en efectivo, sale la plata de la caja (contramovimiento en Movimientos)
       await moverEfectivo(leerPagos(v[i]), 'Egreso', `Anulación pedido N° ${nroTxt(n(b.anular), v[i][20], v[i][22])}`, sucursalDe(v[i][20]));
+      after(() => avisarTelegram(avisoVenta(v[i], v, true)));
       return Response.json({ ok: true }, { headers: CORS });
     }
     // Editar un pedido ya cobrado: se cambian productos, quién cobró y comentario. El total y los pagos quedan como se
@@ -163,6 +175,7 @@ export async function POST(req: Request) {
       try { await moverEfectivo(pagos, 'Ingreso', det, suc); efectivo = 'ok'; }
       catch (e) { efectivo = e instanceof Error ? e.message : String(e); }
     }
+    after(() => avisarTelegram(avisoVenta(fila, [...v, fila])));
     return Response.json({ ok: true, nro, nroTxt: nroTxt(nro, suc, nroSuc), sucursal: suc, dia, hora, efectivo }, { headers: CORS });
   } catch (e) {
     return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500, headers: CORS });
