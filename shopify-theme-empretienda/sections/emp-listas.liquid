@@ -128,6 +128,7 @@
       </form>
     {%- elsif settings.emp_catalogo -%}
       <h1 class="emp-col__t">Resultados para “{{ search.terms | escape }}”</h1>
+      <script>document.title = {{ search.terms | prepend: 'Resultados para ' | append: ' - MATEANDO' | json }};</script>
       {%- if cards != blank -%}
         <div class="emp-grid">{{ cards }}</div>
       {%- else -%}

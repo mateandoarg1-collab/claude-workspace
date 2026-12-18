@@ -57,7 +57,14 @@
       c.items.forEach(function (it) {
         var meta = [];
         (it.options_with_values || []).forEach(function (o) {
-          if (o.value !== 'Default Title') meta.push(esc(o.name) + ': ' + esc(o.value));
+          if (o.value === 'Default Title') return;
+          // Atributos de Empretienda que viajan unidos en una sola opción ("A + B" = "va · vb"): se muestran separados.
+          var ns = String(o.name).split(' + '), vs = String(o.value).split(' \u00b7 ');
+          if (ns.length > 1 && ns.length === vs.length) {
+            ns.forEach(function (n, i) { meta.push(esc(n) + ': ' + esc(vs[i])); });
+          } else {
+            meta.push(esc(o.name) + ': ' + esc(o.value));
+          }
         });
         Object.keys(it.properties || {}).forEach(function (k) {
           if (k.charAt(0) !== '_' && it.properties[k]) meta.push(esc(k) + ': ' + esc(it.properties[k]));
