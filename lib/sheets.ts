@@ -24,11 +24,54 @@ function parseMonto(raw: string | undefined): number {
   return Number(raw.replace(/\$/g, '').replace(/\./g, '').replace(',', '.')) || 0;
 }
 
+// Google deja 60 lecturas por minuto a la cuenta de servicio (Juampi, 17-dic-2026: tocando Hoy/Ayer/Semana rápido
+// en /canales saltaba «Quota exceeded … Read requests» en todos los canales). Por eso todas las lecturas de Sheets
+// pasan por acá: 1) la misma lectura dentro de 30 s se responde de memoria (y si ya está en curso, se espera esa
+// misma); 2) si Google frena por cuota (429), se reintenta a los 2, 4 y 8 s en vez de mostrar error. Cualquier
+// escritura en una planilla borra lo guardado de esa planilla.
+type Req = { url?: string | URL; method?: string; params?: unknown; data?: unknown };
+const LECTURAS = new Map<string, { hasta: number; res: Promise<unknown> }>();
+const TTL = 30_000;
+const esCuota = (e: unknown) => {
+  const x = e as { status?: number; code?: number | string; response?: { status?: number }; message?: string };
+  return x?.status === 429 || x?.code === 429 || x?.response?.status === 429 || /quota exceeded|rate limit/i.test(String(x?.message ?? ''));
+};
+const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+class AuthConCache extends google.auth.GoogleAuth {
+  async request<T>(opts: Req): Promise<T> {
+    const url = String(opts.url ?? '');
+    const sheetsApi = url.includes('sheets.googleapis.com');
+    const conReintento = async () => {
+      for (let i = 0; ; i++) {
+        try { return (await super.request(opts as never)) as T; } catch (e) {
+          if (!sheetsApi || !esCuota(e) || i >= 3) throw e;
+          await esperar(2000 * 2 ** i);
+        }
+      }
+    };
+    if (!sheetsApi) return conReintento();
+    const planilla = url.match(/spreadsheets\/([^/:?]+)/)?.[1] ?? '';
+    if ((opts.method ?? 'GET').toUpperCase() !== 'GET') {
+      for (const k of LECTURAS.keys()) if (k.includes(planilla)) LECTURAS.delete(k);
+      return conReintento();
+    }
+    const clave = `${url}|${JSON.stringify(opts.params ?? {})}`;
+    const ahora = Date.now();
+    const hit = LECTURAS.get(clave);
+    if (hit && hit.hasta > ahora) return hit.res as Promise<T>;
+    if (LECTURAS.size > 500) for (const [k, v] of LECTURAS) if (v.hasta <= ahora) LECTURAS.delete(k);
+    const res = conReintento();
+    LECTURAS.set(clave, { hasta: ahora + TTL, res });
+    res.catch(() => LECTURAS.delete(clave)); // los errores no se guardan
+    return res;
+  }
+}
+
 export function getAuth() {
   const scopes = ['https://www.googleapis.com/auth/spreadsheets'];
   return process.env.GOOGLE_SERVICE_ACCOUNT_KEY
-    ? new google.auth.GoogleAuth({ credentials: JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_KEY), scopes })
-    : new google.auth.GoogleAuth({ keyFile: '/Users/jpcipolletta/.claude/.mateando-credentials.json', scopes });
+    ? new AuthConCache({ credentials: JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_KEY), scopes })
+    : new AuthConCache({ keyFile: '/Users/jpcipolletta/.claude/.mateando-credentials.json', scopes });
 }
 
 // Mayorista: desde el 11-nov-2026 los pedidos se cargan en la app (mateando-mayorista.vercel.app), pestaña
