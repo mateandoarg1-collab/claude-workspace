@@ -122,6 +122,7 @@ REGLAS = [
     (r'2X1 MATE CAMIONERO DE CALABAZA', lambda t: R((color(t, CAL_CAM) or 'MATE-CAL-1001', 2)), 'ok'),
     (r'2X1 MATE VACA RANCHERO', lambda t: R((color(t, RANCH) or 'MATE-MAD-2003', 2)), 'ok'),
     (r'2X1 MATE IMPERIAL PREMIUM', lambda t: R((color(t, CAL_IMP) or 'MATE-CAL-1019', 2)), 'ok'),
+    (r'2X1 MATE LISTO AUTOCEBANTE', lambda t: R((color(t, {'NEGR': 'AUTO-MAT-6001', 'ROSA': 'AUTO-MAT-6002', 'BLANC': 'AUTO-MAT-6004'}) or 'AUTO-MAT-6001', 2)), 'ok'),
     (r'4X3 YERBA CANARIAS SERENA', lambda t: R(('CANA-SER-13005', 4)), 'revisar'),
     (r'YERBA CANARIAS 4X3', lambda t: R(('CANA-TRA-13003', 4)), 'revisar'),
     # --- mates ---
