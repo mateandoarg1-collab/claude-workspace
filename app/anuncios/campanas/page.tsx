@@ -163,6 +163,39 @@ function Fila({ c, cuenta, alGuardar, vista }: { c: Campana; cuenta: string; alG
   );
 }
 
+// Interruptor general de las reglas automáticas de CPA (Juampi, 18-dic-2026). Apagadas: el control de cada 30 min no
+// pausa ningún anuncio en ninguna cuenta; los CPA máx cargados quedan guardados.
+function ReglasCpa() {
+  const [r, setR] = useState<{ activas: boolean; desde: string } | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  useEffect(() => { fetch('/api/anuncios/cpa-max/reglas').then((x) => x.json()).then((j) => !j.error && setR(j)).catch(() => {}); }, []);
+  async function cambiar(activas: boolean) {
+    if (!activas && !confirm('¿Apagar las reglas automáticas de CPA? No se va a pausar ningún anuncio solo, en ninguna cuenta, hasta que las vuelvas a prender.')) return;
+    setGuardando(true);
+    const j = await fetch('/api/anuncios/cpa-max/reglas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ activas }) })
+      .then((x) => x.json()).catch((e) => ({ error: String(e) }));
+    setGuardando(false);
+    if (j.error) alert(`Error: ${j.error}`); else setR(j);
+  }
+  if (!r) return null;
+  const cuando = r.desde ? new Date(r.desde).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  return (
+    <div className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${r.activas ? 'border-emerald-800 bg-emerald-950/30' : 'border-amber-700 bg-amber-950/30'}`}>
+      <div>
+        <p className="font-semibold">Reglas automáticas de CPA: <span className={r.activas ? 'text-emerald-300' : 'text-amber-300'}>{r.activas ? 'PRENDIDAS' : 'APAGADAS'}</span></p>
+        <p className="text-xs text-slate-400">
+          {r.activas ? 'Cada 30 min se pausan los anuncios que superan el CPA máximo (todas las cuentas).'
+            : `No se pausa ningún anuncio solo${cuando ? ` · apagadas desde el ${cuando}` : ''}. Los CPA máximos cargados quedan guardados.`}
+        </p>
+      </div>
+      <button disabled={guardando} onClick={() => cambiar(!r.activas)}
+        className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-40 ${r.activas ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-600 hover:bg-emerald-500'}`}>
+        {guardando ? 'Guardando…' : r.activas ? 'Apagar reglas' : 'Prender reglas'}
+      </button>
+    </div>
+  );
+}
+
 export default function CampanasPage() {
   const [cuentas, setCuentas] = useState<Cuenta[]>([]);
   const [cuenta, setCuenta] = useState('');
@@ -212,6 +245,7 @@ export default function CampanasPage() {
       <AppHeader title="Campañas activas" subtitle="Meta · CPA máximo por campaña" width="5xl" />
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-4">
         <Pestanas />
+        <ReglasCpa />
         <div className="flex flex-wrap gap-2 items-center">
           <select className={sel} value={cuenta} onChange={(e) => setCuenta(e.target.value)}>
             {cuentas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}

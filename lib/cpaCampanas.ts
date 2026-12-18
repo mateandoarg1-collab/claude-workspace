@@ -15,6 +15,28 @@ const TAB = 'cpa_campanas';
 const COMPRA = ['offsite_conversion.fb_pixel_purchase', 'purchase', 'omni_purchase'];
 const sheets = () => google.sheets({ version: 'v4', auth: getAuth() });
 
+// Interruptor general (Juampi, 18-dic-2026: «una parte para apagar las reglas automáticas de CPA»): con las reglas
+// apagadas, el control de cada 30 min no pausa ningún anuncio (ni por campaña ni por cuenta); los CPA máx cargados
+// quedan guardados para cuando se vuelvan a prender. Se guarda en la pestaña cpa_reglas: A1 = activas | apagadas,
+// B1 = cuándo, C1 = quién lo cambió.
+const TAB_REGLAS = 'cpa_reglas';
+export async function reglasCpa(): Promise<{ activas: boolean; desde: string }> {
+  const r = await sheets().spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: `${TAB_REGLAS}!A1:B1` }).catch(() => null);
+  const f = r?.data.values?.[0] ?? [];
+  return { activas: String(f[0] ?? 'activas') !== 'apagadas', desde: String(f[1] ?? '') };
+}
+export async function guardarReglasCpa(activas: boolean) {
+  const s = sheets();
+  const info = await s.spreadsheets.get({ spreadsheetId: SPREADSHEET_ID, fields: 'sheets.properties.title' });
+  if (!info.data.sheets?.some((x) => x.properties?.title === TAB_REGLAS)) {
+    await s.spreadsheets.batchUpdate({ spreadsheetId: SPREADSHEET_ID, requestBody: { requests: [{ addSheet: { properties: { title: TAB_REGLAS } } }] } });
+  }
+  await s.spreadsheets.values.update({
+    spreadsheetId: SPREADSHEET_ID, range: `${TAB_REGLAS}!A1:C1`, valueInputOption: 'RAW',
+    requestBody: { values: [[activas ? 'activas' : 'apagadas', new Date().toISOString(), 'panel']] },
+  });
+}
+
 export type CpaCampana = { cuenta: string; id: string; nombre: string; cpaMax: number };
 
 async function asegurarPestana() {
