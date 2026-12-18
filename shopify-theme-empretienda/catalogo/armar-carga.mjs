@@ -102,7 +102,7 @@ for (const p of activos) {
       descriptionHtml: p.p_descripcion ?? '',
       vendor: 'Mateando Argentina',
       status: 'UNLISTED',
-      tags: ['copia-empretienda', `emp-${p.idProductos}`],
+      tags: ['copia-empretienda', `emp-${p.idProductos}`, ...(principal ? [`empcat-${principal.handle}`] : [])],
       productOptions: attrs.length ? opciones.map((o, i) => ({ name: o.name, position: i + 1, values: o.values.map((name) => ({ name })) })) : [{ name: 'Title', position: 1, values: [{ name: 'Default Title' }] }],
       variants: variantes,
       files: imgs.map((i) => ({ originalSource: CDN + i.i_link, alt: titulo, contentType: 'IMAGE' })),
@@ -132,10 +132,35 @@ for (let i = 0; i * 50 < todos.length; i++) listas.push({ handle: `todos-${i + 1
 const maxLista = Math.max(...listas.map((l) => l.productos.length));
 if (maxLista > 150) problemas.push(`hay una lista con ${maxLista} productos (máximo 150)`);
 
+// ---------- CSV para Productos > Importar de Shopify ----------
+// Entran como BORRADOR (no se ven) y publicados en la tienda online; después se pasan a "oculto" (unlisted).
+// --ya=handle1,handle2 deja afuera productos que ya están cargados.
+const ya = new Set((process.argv.find((a) => a.startsWith('--ya=')) ?? '--ya=').slice(5).split(',').filter(Boolean));
+const COLS = ['Handle', 'Title', 'Body (HTML)', 'Vendor', 'Type', 'Tags', 'Published', 'Option1 Name', 'Option1 Value', 'Option2 Name', 'Option2 Value', 'Option3 Name', 'Option3 Value', 'Variant SKU', 'Variant Grams', 'Variant Inventory Tracker', 'Variant Inventory Qty', 'Variant Inventory Policy', 'Variant Fulfillment Service', 'Variant Price', 'Variant Compare At Price', 'Variant Requires Shipping', 'Variant Taxable', 'Image Src', 'Image Position', 'Image Alt Text', 'Gift Card', 'Variant Image', 'Variant Weight Unit', 'Status'];
+const celda = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const filasCsv = [COLS.map(celda).join(',')];
+let nCsv = 0;
+for (const { input: x } of lineas) {
+  if (ya.has(x.handle)) continue;
+  nCsv++;
+  const n = Math.max(x.variants.length, x.files.length);
+  for (let i = 0; i < n; i++) {
+    const v = x.variants[i], f = x.files[i], r = { Handle: x.handle };
+    if (i === 0) Object.assign(r, { Title: x.title, 'Body (HTML)': x.descriptionHtml, Vendor: x.vendor, Type: '', Tags: x.tags.join(', '), Published: 'TRUE', 'Gift Card': 'FALSE', Status: 'draft' });
+    if (v) {
+      v.optionValues.forEach((o, k) => { if (i === 0) r[`Option${k + 1} Name`] = o.optionName; r[`Option${k + 1} Value`] = o.name; });
+      const peso = v.inventoryItem.measurement?.weight?.value ?? 0;
+      Object.assign(r, { 'Variant SKU': '', 'Variant Grams': Math.round(peso * 1000), 'Variant Inventory Tracker': v.inventoryItem.tracked ? 'shopify' : '', 'Variant Inventory Qty': v.inventoryItem.tracked ? 0 : '', 'Variant Inventory Policy': 'deny', 'Variant Fulfillment Service': 'manual', 'Variant Price': v.price, 'Variant Compare At Price': v.compareAtPrice ?? '', 'Variant Requires Shipping': v.inventoryItem.requiresShipping ? 'TRUE' : 'FALSE', 'Variant Taxable': 'TRUE', 'Variant Image': v.file?.originalSource ?? '', 'Variant Weight Unit': 'kg' });
+    }
+    if (f) Object.assign(r, { 'Image Src': f.originalSource, 'Image Position': i + 1, 'Image Alt Text': f.alt });
+    filasCsv.push(COLS.map((c) => celda(r[c])).join(','));
+  }
+}
 mkdirSync(salida, { recursive: true });
+writeFileSync(`${salida}/productos-shopify.csv`, filasCsv.join('\n') + '\n');
 writeFileSync(`${salida}/productos.jsonl`, lineas.map((l) => JSON.stringify({ input: l.input })).join('\n') + '\n');
 writeFileSync(`${salida}/orden-productos.json`, JSON.stringify(lineas.map((l) => ({ emp: l.emp, handle: l.input.handle, titulo: l.input.title }))));
 writeFileSync(`${salida}/listas.json`, JSON.stringify(listas));
-const resumen = { catalogo_del: cat.fecha, excluidos, productos: lineas.length, variantes: nVar, fotos: nImg, variantes_sin_stock: nSinStock, productos_con_atributos_unidos: nUnidos, categorias: planas.length, listas: listas.length, lista_mas_larga: maxLista, problemas };
+const resumen = { catalogo_del: cat.fecha, en_el_csv: nCsv, filas_csv: filasCsv.length - 1, excluidos, productos: lineas.length, variantes: nVar, fotos: nImg, variantes_sin_stock: nSinStock, productos_con_atributos_unidos: nUnidos, categorias: planas.length, listas: listas.length, lista_mas_larga: maxLista, problemas };
 writeFileSync(`${salida}/resumen.json`, JSON.stringify(resumen, null, 1));
 console.log(JSON.stringify(resumen, null, 1));

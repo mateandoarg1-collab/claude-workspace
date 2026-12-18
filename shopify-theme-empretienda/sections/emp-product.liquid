@@ -43,9 +43,11 @@
     <div class="emp-pdp__sticky">
       <ul class="emp-crumb">
         <li><a href="{{ routes.root_url }}">Inicio</a></li>
-        {%- assign ecat = product.metafields.emp.cat.value -%}
+        {%- capture ecat -%}{%- render 'emp-cat-de', product: product -%}{%- endcapture -%}
+        {%- assign ecat = ecat | strip -%}
         {%- if ecat != blank -%}
-          <li><a href="{{ routes.search_url }}?q=cat-{{ ecat }}">{{ product.metafields.emp.catn.value | default: ecat | replace: '-', ' ' | upcase | escape }}</a></li>
+          {%- capture ecatn -%}{%- render 'emp-cat-nombre', h: ecat -%}{%- endcapture -%}
+          <li><a href="{{ routes.search_url }}?q=cat-{{ ecat }}">{{ ecatn | strip | default: ecat }}</a></li>
         {%- elsif col -%}<li><a href="{{ col.url }}">{{ col.title | escape }}</a></li>{%- endif -%}
         <li>{{ product.title | escape }}</li>
       </ul>

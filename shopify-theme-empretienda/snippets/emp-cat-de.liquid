@@ -1,0 +1,14 @@
+{%- comment -%} Devuelve el enlace de la categoría principal de Empretienda de un producto copiado (vacío si no es copiado). {%- endcomment -%}
+{%- liquid
+  assign ecat = product.metafields.emp.cat.value
+  if ecat == blank
+    for tag in product.tags
+      assign p7 = tag | slice: 0, 7 | downcase
+      if p7 == 'empcat-'
+        assign ecat = tag | downcase | remove_first: 'empcat-'
+        break
+      endif
+    endfor
+  endif
+  echo ecat
+-%}

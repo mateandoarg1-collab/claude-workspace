@@ -66,6 +66,7 @@
 {%- endcapture -%}
 
 {%- if hay -%}
+  <script>document.title = {{ nombre | append: ' - MATEANDO' | json }};</script>
   <div class="emp-wrap emp-col" data-emp-cat="{{ cat | escape }}">
     <div class="emp-col__top">
       <ul class="emp-crumb">

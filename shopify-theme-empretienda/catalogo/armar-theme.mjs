@@ -64,4 +64,5 @@ const raices = cats.filter((c) => c.nivel === 1);
 const aviso = '{%- comment -%} Generado por catalogo/armar-theme.mjs con las categorías de Empretienda. No editar a mano. {%- endcomment -%}\n';
 writeFileSync(`${theme}/snippets/emp-cats-desk.liquid`, aviso + raices.map(desk).join('\n') + '\n');
 writeFileSync(`${theme}/snippets/emp-cats-mob.liquid`, aviso + raices.map(mob).join('\n') + '\n');
+writeFileSync(`${theme}/snippets/emp-cat-nombre.liquid`, aviso + '{%- case h -%}' + cats.map((c) => `{%- when '${c.handle}' -%}${esc(c.nombre)}`).join('') + '{%- endcase -%}\n');
 console.log(JSON.stringify({ filas_home: filas.length, categorias: cats.length, bloques: Object.values(search.sections).map((s) => s.block_order.length), productos_en_home: home.reduce((n, l) => n + hs(l.productos).length, 0) }));
