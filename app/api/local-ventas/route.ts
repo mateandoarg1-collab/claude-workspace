@@ -5,6 +5,7 @@ import { getPagosLocal, getSucursalesMP } from '@/lib/mercadopago';
 import { after } from 'next/server';
 import { SUCURSALES, nroTxt, siguienteNroSuc, sucursalDe, type Sucursal } from '@/lib/localSucursal';
 import { avisarTelegram } from '@/lib/telegram';
+import { conLugar } from '@/lib/grilla';
 
 export const dynamic = 'force-dynamic';
 
@@ -164,7 +165,7 @@ export async function POST(req: Request) {
       n(b.conDesc), Number(b.d) || 0, n(b.total), items.reduce((s: number, i: { cant: number }) => s + i.cant, 0),
       items.map((i: { cant: number; nombre: string }) => `${i.cant}x ${i.nombre}`).join(' | '), txt(b.com, 300), 'ok', JSON.stringify(items), '', JSON.stringify(pagos),
       '', '', suc, offlineId, nroSuc]; // S mail y T factura vacíos; U sucursal (una caja vieja que no la manda = Palermo); V id sin internet; W N° de la sucursal
-    await sheets().spreadsheets.values.update({ spreadsheetId: ID, range: `'${HOJA}'!A${v.length + 2}:W${v.length + 2}`, valueInputOption: 'RAW', requestBody: { values: [fila] } });
+    await conLugar(sheets(), ID, HOJA, v.length + 2, () => sheets().spreadsheets.values.update({ spreadsheetId: ID, range: `'${HOJA}'!A${v.length + 2}:W${v.length + 2}`, valueInputOption: 'RAW', requestBody: { values: [fila] } }));
     // Venta en efectivo: entra la plata en la planilla de efectivo de su sucursal, sin cargarla dos veces.
     let efectivo = null;
     if (pagos.some((p) => ['Efectivo', 'USD', 'EUR'].includes(p.medio))) {

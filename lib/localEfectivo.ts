@@ -1,6 +1,7 @@
 import { google } from 'googleapis';
 import { getAuth } from '@/lib/sheets';
 import { SUCURSALES, type Sucursal } from '@/lib/localSucursal';
+import { conLugar } from '@/lib/grilla';
 
 // Planilla "Mateando_Flujo_Efectivo COSTA RICA" del local: pestaña Movimientos (A fecha solo en la 1ª fila del día ·
 // B tipo · C categoría · D detalle · E ingreso $ · F egreso $ · G saldo $ · H USD · I saldo USD · J euros · K saldo
@@ -44,8 +45,8 @@ export async function agregarMovimiento(m: { tipo: 'Ingreso' | 'Egreso'; categor
     m.usd || '', `=I${n - 1}+IF(H${n}="",0,H${n})`, m.eur || '', `=K${n - 1}+IF(J${n}="",0,J${n})`,
     m.obs || 'Caja local',
   ];
-  await sheetsRW().spreadsheets.values.update({
+  await conLugar(sheetsRW(), EFECTIVO_ID, tabDe(suc), n, () => sheetsRW().spreadsheets.values.update({
     spreadsheetId: EFECTIVO_ID, range: `${tabDe(suc)}!A${n}:L${n}`, valueInputOption: 'USER_ENTERED', requestBody: { values: [fila] },
-  });
+  }));
   return n;
 }
