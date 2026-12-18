@@ -1460,7 +1460,7 @@
         "id": "emp_catalogo",
         "label": "Usar el catálogo copiado de Empretienda",
         "info": "Home, categorías, buscador y menú muestran los productos ocultos copiados de Empretienda. Apagado: muestra el catálogo de Shopify.",
-        "default": false
+        "default": true
       },
       {
         "type": "header",
