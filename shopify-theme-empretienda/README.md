@@ -48,7 +48,11 @@ Decisión de Juampi (18-dic-2026): los productos de Empretienda se cargan en Sho
   - `templates/index.json`: cada fila de la home tiene su lista, en el mismo orden que Empretienda.
   - `templates/search.json` + `sections/emp-listas.liquid`: un bloque por categoría. `/search?q=cat-<categoría>` muestra la categoría (más nuevo primero, incluye subcategorías, con el mismo selector de orden); `/search?q=cat-todos` muestra todo; cualquier otra búsqueda filtra por nombre entre los productos copiados.
   - `snippets/emp-cats-desk.liquid`, `emp-cats-mob.liquid`, `emp-cat-nombre.liquid`: menú y nombres de las 53 categorías.
-- Interruptor: Personalizar → Configuración del tema → Copia Empretienda → **Usar el catálogo copiado de Empretienda**. Apagado, la copia muestra el catálogo de Shopify como antes.
+- Interruptor: Personalizar → Configuración del tema → Copia Empretienda → **Usar el catálogo copiado de Empretienda** (prendido desde el 18-dic-2026). Apagado, la copia muestra el catálogo de Shopify como antes.
+
+**Estado al 18-dic-2026: cargados los 227 productos** (2 de prueba por el conector + 225 por Productos → Importar), todos ocultos y publicados solo en la tienda online (ni POS, ni Facebook/Instagram, ni TikTok). `node catalogo/verificar-carga.mjs <productos.jsonl>` los compara uno por uno contra lo que se quiso cargar (título, etiquetas, opciones, precio, precio tachado, stock, peso y fotos de cada variante): 227 productos, 1.235 variantes, 944 fotos, 0 diferencias. En la tienda real no aparecen en el buscador, las colecciones, las sugerencias, los recomendados, `products.json` ni el mapa del sitio.
+
+Efecto lateral conocido: la colección automática **Rosa Addict** (de Blaschu) toma por su regla 35 productos ocultos, así que en el administrador cuenta 66 productos; en la tienda sigue mostrando los 20 de siempre.
 
 ### Cómo se rearma (carpeta `catalogo/`)
 
@@ -57,7 +61,7 @@ Decisión de Juampi (18-dic-2026): los productos de Empretienda se cargan en Sho
 3. `node catalogo/armar-theme.mjs <salida>/listas.json <salida>/orden-productos.json .` → plantillas y menú.
 4. Subir los archivos del theme (ver abajo).
 
-Carga de productos: el conector de Shopify no permite operaciones masivas y la clave del panel solo lee pedidos, así que el grueso entra por **Productos → Importar** con `catalogo/datos/productos-shopify.csv` (entran como borrador y después se pasan a oculto). De a uno sí se puede con `productSet`.
+Carga de productos: el conector de Shopify no permite operaciones masivas y la clave del panel solo lee pedidos, así que el grueso entra por **Productos → Importar** con `catalogo/datos/productos-shopify.csv`: sin tildar "Sobrescribir" ni "Publicar en todos los canales". Entran como borrador; después se pasan a ocultos con `productUpdate(status: UNLISTED)` (varios por llamada con alias), y ese cambio solo ya los deja publicados en la tienda online. El campo de archivo del cuadro Importar está dentro de un componente cerrado: desde Chrome hay que cargar el archivo en un campo auxiliar y pasarlo con un script.
 
 Los precios y el stock son una foto del día de la bajada (`catalogo/datos/resumen.json`): no se actualizan solos.
 
@@ -73,6 +77,9 @@ Con la API de Shopify (`themeFilesUpsert`) apuntando al theme de prueba. Las im�
 
 - Con el catálogo copiado apagado, las grillas muestran los productos que hoy existen en Shopify y las categorías sin colección enlazan a una búsqueda.
 - Con el catálogo copiado prendido, las categorías tienen direcciones del tipo `/search?q=cat-mates` (Shopify no deja copiar las de Empretienda) y los precios/stock son los del día de la copia.
+- Con el catálogo copiado, cada categoría muestra todos sus productos de una vez (Empretienda carga de a 12 al bajar).
+- En los productos con más de 3 atributos, la ficha y el carrito muestran los atributos separados, pero el checkout de Shopify muestra la variante unida ("NEGRO / PAMPA / SI · NO · SI").
+- Las páginas nuevas (categorías y buscador del catálogo copiado) usan los estilos de celular de las colecciones, pero falta mirarlas en un celular de verdad.
 - El cálculo de envío está en el carrito (Shopify cotiza sobre el carrito, no sobre un producto suelto).
 - El checkout y las cuentas de cliente son los de Shopify; no se diseñan desde el theme.
 - No se copiaron los widgets de terceros ("Historial", "Más vendidos 🔥") ni el marco "Oferta relámpago" con reloj que era de un solo producto.
