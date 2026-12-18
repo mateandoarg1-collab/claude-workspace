@@ -41,7 +41,7 @@
       {%- endif -%}
       <form id="emp-filters" method="get" action="{{ collection.url }}">
         {%- for filter in collection.filters -%}
-          {%- if filter.type == 'list' and filter.values.size > 0 -%}
+          {%- if filter.type == 'list' and filter.values.size > 0 and filter.param_name != 'filter.v.availability' -%}
             <div class="emp-filter">
               <h3>{{ filter.label | escape }}</h3>
               {%- for fv in filter.values -%}
