@@ -248,7 +248,9 @@ export async function guardarFoto(sku: string, foto: string) {
 
 export async function resumen() {
   const hoy = hoyAR();
-  const [cat, movs, fts] = await Promise.all([catalogo(), movimientos(), fotos()]);
+  const [todo, movs, fts] = await Promise.all([catalogo(), movimientos(), fotos()]);
+  // El grabado (PERS-…) es un servicio, no mercadería: no se cuenta ni tiene stock (pedido de Juampi, 19-dic-2026).
+  const cat = todo.filter((p) => !p.sku.startsWith('PERS-'));
   const conteos = new Map<string, Movimiento>();
   for (const m of movs) if (m.tipo === 'Conteo' && (!conteos.has(m.sku) || m.fecha >= conteos.get(m.sku)!.fecha)) conteos.set(m.sku, m);
   const primerConteo = [...conteos.values()].reduce((d, m) => (m.fecha.slice(0, 10) < d ? m.fecha.slice(0, 10) : d), hoy);
