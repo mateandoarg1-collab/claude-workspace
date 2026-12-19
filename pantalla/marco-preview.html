@@ -6,55 +6,65 @@
 <title>Vista previa · Marco navideño</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{background:#1a1a1a;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:-apple-system,Helvetica,Arial,sans-serif;color:#ddd;padding:16px;gap:12px}
-.tele{height:min(88vh,1000px);aspect-ratio:9/16;border:12px solid #111;border-radius:6px;box-shadow:0 10px 40px #000;position:relative;overflow:hidden;background:#000}
-.tele{background:#8f0c12}
-.tele video{position:absolute;top:12%;left:5.5%;right:5.5%;bottom:5%;width:89%;height:83%;object-fit:cover}
-/* ===== Marco navideño (mismo CSS que iría en la tele) ===== */
+body{background:#1a1a1a;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,Helvetica,Arial,sans-serif}
+.tele{height:min(92vh,1000px);aspect-ratio:9/16;border:10px solid #111;border-radius:6px;box-shadow:0 10px 40px #000;position:relative;overflow:hidden;background:#000}
+.tele video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+/* ===== Marco navideño sutil: borde rojo fino + guirnalda de pino con pelotitas + palabras arriba ===== */
+:root{--g:3.4vh}            /* grosor de la guirnalda */
 .marco{position:absolute;inset:0;pointer-events:none;z-index:5}
-.marco .borde{position:absolute;inset:0;background:radial-gradient(ellipse 80% 40% at 20% 10%,#d11a21,transparent 70%),radial-gradient(ellipse 70% 40% at 90% 95%,#c0121a,transparent 70%),#8f0c12;
-  -webkit-mask:linear-gradient(#000,#000) ,linear-gradient(#000,#000);-webkit-mask-composite:xor}
-.marco .oro{position:absolute;top:calc(12% - .6vh);bottom:calc(5% - .6vh);left:calc(5.5% - .6vh);right:calc(5.5% - .6vh);border:.45vh solid #e8b931;box-shadow:0 0 1.2vh rgba(232,185,49,.6),inset 0 0 1vh rgba(0,0,0,.35)}
-.marco .sello{position:absolute;top:1.2%;left:4%;width:60%;transform:rotate(-7deg);transform-origin:left top}
-.sello .cinta{background:linear-gradient(#e2231a,#b3121a);color:#fff;font:900 3vh/1 Impact,'Arial Black',sans-serif;letter-spacing:.02em;padding:.7vh 1.4vh;display:inline-block;box-shadow:.4vh .4vh 0 #7a0a0e;text-transform:uppercase;font-style:italic}
-.sello .cinta.v{background:linear-gradient(#1f8a3b,#0f5e26);box-shadow:.4vh .4vh 0 #083d18;margin-left:3vh;margin-top:.5vh}
-.sello .deco{position:absolute;font-size:3vh;filter:drop-shadow(0 .2vh .2vh rgba(0,0,0,.4))}
-.sello .marca{color:#fff;font:600 2vh Helvetica,Arial,sans-serif;position:absolute;left:30vh;top:3.6vh;margin:0;opacity:.95;text-shadow:0 .2vh .4vh rgba(0,0,0,.5)}
-.estrellas span{position:absolute;color:#f5c542;text-shadow:0 0 .8vh #f5c542;animation:tw 2.4s infinite ease-in-out}
-@keyframes tw{50%{opacity:.35;transform:scale(.8)}}
-.nieve span{position:absolute;top:-3%;color:#fff;opacity:.85;animation:cae linear infinite}
+.rojo{position:absolute;inset:0;border:.7vh solid #b3121a;box-shadow:inset 0 0 0 .25vh #e8b931}
+.guir{position:absolute;background-repeat:repeat;filter:drop-shadow(0 .3vh .4vh rgba(0,0,0,.45))}
+.guir.t{top:.5vh;left:0;right:0;height:var(--g);background-image:var(--tira);background-size:auto 100%}
+.guir.b{bottom:.5vh;left:0;right:0;height:var(--g);background-image:var(--tira);background-size:auto 100%;transform:scaleY(-1)}
+.guir.l{left:.5vh;top:0;bottom:0;width:var(--g);background-image:var(--tiraV);background-size:100% auto}
+.guir.r{right:.5vh;top:0;bottom:0;width:var(--g);background-image:var(--tiraV);background-size:100% auto;transform:scaleX(-1)}
+.sello{position:absolute;top:3.2vh;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}
+.sello .t1{display:inline-block;background:#b3121a;color:#fff;font:900 2.3vh/1 Impact,'Arial Black',sans-serif;font-style:italic;letter-spacing:.03em;padding:.6vh 1.6vh;border-radius:.4vh;box-shadow:0 .3vh .8vh rgba(0,0,0,.45);text-transform:uppercase;border:.2vh solid #e8b931}
+.sello .t1 b{color:#ffd76a}
+.sello .t2{display:block;margin-top:.5vh;color:#fff;font:600 1.5vh Helvetica,Arial,sans-serif;text-shadow:0 .2vh .5vh rgba(0,0,0,.8);letter-spacing:.05em}
+.nieve span{position:absolute;top:-3%;color:#fff;opacity:.75;animation:cae linear infinite}
 @keyframes cae{to{transform:translateY(110vh) rotate(360deg)}}
-.nota{font-size:13px;color:#999;text-align:center;max-width:420px}
+body.foto{background:transparent}
+body.foto .tele{height:100vh;border:0;border-radius:0;box-shadow:none;background:transparent}
+body.foto video{display:none}
 </style>
 </head>
 <body>
 <div class="tele">
-  <video src="https://jxg4fwdof6alvcft.public.blob.vercel-storage.com/videos/v720_1797649102116_Navidad-1.mp4" muted autoplay loop playsinline></video>
+  <video id="v" muted autoplay loop playsinline></video>
   <div class="marco">
-    
-    <div class="oro"></div>
-    <div class="estrellas">
-      <span style="top:2%;left:46%;font-size:2.4vh">★</span>
-      <span style="top:2.5%;right:9%;font-size:2vh;animation-delay:.8s">★</span>
-      <span style="bottom:1.6%;left:12%;font-size:2vh;animation-delay:1.4s">★</span>
-      <span style="bottom:2%;right:20%;font-size:2.6vh;animation-delay:.4s">★</span>
-    </div>
+    <div class="rojo"></div>
+    <div class="guir t"></div><div class="guir b"></div><div class="guir l"></div><div class="guir r"></div>
     <div class="nieve" id="nieve"></div>
-    <div class="sello">
-      <span class="deco" style="top:-3.2vh;left:14vh">🎄</span>
-      <span class="deco" style="top:3.4vh;left:24vh">🔔</span>
-      <span class="cinta">Descuentos</span><br>
-      <span class="cinta v">Navideños</span>
-      <div class="marca">× mateando</div>
-    </div>
+    <div class="sello"><span class="t1">🎄 Descuentos <b>Navideños</b> 🎄</span><span class="t2">× mateando</span></div>
   </div>
 </div>
-<div class="nota">Vista previa (la tele está vertical como acá). El marco se superpone a todos los videos; los videos no se tocan. Se puede quitar con un click cuando termine Navidad.</div>
 <script>
+// Guirnalda de pino con pelotitas, dibujada en SVG (se repite por los 4 bordes)
+function tira(vertical) {
+  const W = 120, H = 34, bolas = [[18,'#d4161f'],[52,'#e8b931'],[86,'#d4161f'],[108,'#f2f2f2']];
+  let ramas = '';
+  for (let x = -6; x < W + 6; x += 6) {
+    const y = 14 + Math.sin(x / 9) * 2;
+    ramas += `<path d="M${x} ${y} l7 -9 M${x} ${y} l7 9 M${x} ${y} l9 -3 M${x} ${y} l9 3" stroke="${x % 12 ? '#1f6b2e' : '#2d8a3e'}" stroke-width="2.4" stroke-linecap="round"/>`;
+  }
+  const b = bolas.map(([x, c]) => `<line x1="${x}" y1="14" x2="${x}" y2="20" stroke="#b8962e" stroke-width="1"/><circle cx="${x}" cy="25" r="5.5" fill="${c}"/><circle cx="${x - 1.8}" cy="23" r="1.6" fill="#fff" opacity=".7"/>`).join('');
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="M0 14 Q30 10 60 14 T120 14" stroke="#174f22" stroke-width="5" fill="none"/>${ramas}${b}</svg>`;
+  if (vertical) svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${H}" height="${W}" viewBox="0 0 ${H} ${W}"><g transform="translate(${H} 0) rotate(90)">${svg.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+document.documentElement.style.setProperty('--tira', tira(false));
+document.documentElement.style.setProperty('--tiraV', tira(true));
 const n = document.getElementById('nieve');
-for (let i = 0; i < 14; i++) { const s = document.createElement('span'); s.textContent = '❄';
-  s.style.left = Math.random() * 100 + '%'; s.style.fontSize = (1 + Math.random() * 1.4) + 'vh';
-  s.style.animationDuration = (9 + Math.random() * 8) + 's'; s.style.animationDelay = (-Math.random() * 15) + 's'; n.appendChild(s); }
+for (let i = 0; i < (new URLSearchParams(location.search).get('foto') ? 0 : 12); i++) { const s = document.createElement('span'); s.textContent = '❄';
+  s.style.left = Math.random() * 100 + '%'; s.style.fontSize = (1 + Math.random() * 1.2) + 'vh';
+  s.style.animationDuration = (10 + Math.random() * 8) + 's'; s.style.animationDelay = (-Math.random() * 15) + 's'; n.appendChild(s); }
+if (new URLSearchParams(location.search).get('foto')) document.body.classList.add('foto');
+// ?n=1..4 elige el video navideño
+const num = new URLSearchParams(location.search).get('n') || '1';
+fetch('/api/list').then(r => r.json()).then(l => { const x = l[(+num - 1) % l.length]; const v = document.getElementById('v'); v.src = x.url;
+  const t = +(new URLSearchParams(location.search).get('t') || 0); if (t) v.addEventListener('loadedmetadata', () => v.currentTime = t, { once: true }); });
 </script>
 </body>
 </html>
