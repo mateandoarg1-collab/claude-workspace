@@ -110,7 +110,12 @@
   .rail figure { flex: 0 0 86%; scroll-snap-align: center; }
   .rail img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--ink-2); }
   .rail figcaption { font-size: 12.5px; opacity: .65; margin-top: 10px; }
-  .count { text-align: center; font-size: 12px; letter-spacing: .2em; opacity: .6; margin-top: 18px; font-variant-numeric: tabular-nums; }
+  .nav { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 18px; }
+  .nav button { width: 48px; height: 48px; display: grid; place-items: center; background: none; border: 1px solid rgba(255,255,255,.35); color: #fff; cursor: pointer; }
+  .nav button:hover { background: rgba(255,255,255,.1); }
+  .nav button:disabled { opacity: .3; cursor: default; }
+  .nav svg { width: 20px; height: 20px; }
+  .count { text-align: center; font-size: 12px; letter-spacing: .2em; opacity: .7; min-width: 56px; font-variant-numeric: tabular-nums; }
 
   /* Planos */
   .plans { display: grid; gap: 14px; margin-top: 30px; }
@@ -182,7 +187,7 @@
     section { padding: 96px 0; }
     .split { grid-template-columns: 1fr 1fr; gap: 64px; align-items: start; }
     .rail { padding: 0 40px; gap: 16px; }
-    .rail figure { flex-basis: 58%; }
+    .rail figure { flex-basis: min(58%, 760px); }
     .plans.two { grid-template-columns: 1fr 1fr; }
     .plans.three { grid-template-columns: repeat(3, 1fr); }
     .viewer img.big { width: 180%; }
@@ -236,7 +241,11 @@
     <figure><img src="img/int-4.jpg" alt="Planta de oficinas con mesa de reuniones y office en madera" loading="lazy"><figcaption>Oficinas · planta libre</figcaption></figure>
     <figure><img src="img/int-5.jpg" alt="Oficinas con office de madera y puestos de trabajo" loading="lazy"><figcaption>Oficinas · office y puestos de trabajo</figcaption></figure>
   </div>
-  <div class="count" id="count" aria-hidden="true">1 / 6</div>
+  <div class="nav">
+    <button type="button" id="prev" aria-label="Imagen anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="count" id="count" aria-hidden="true">1 / 6</div>
+    <button type="button" id="next" aria-label="Imagen siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
 </div>
 
 <section>
@@ -351,8 +360,18 @@
       var c = f.offsetLeft + f.offsetWidth / 2, x = Math.abs(c - mid);
       if (x < d) { d = x; best = i; }
     });
-    count.textContent = (best + 1) + " / " + figs.length;
+    cur = best; paint();
   }, { passive: true });
+  var cur = 0, prev = document.getElementById("prev"), next = document.getElementById("next");
+  function paint() { count.textContent = (cur + 1) + " / " + figs.length; prev.disabled = cur === 0; next.disabled = cur === figs.length - 1; }
+  function go(i) {
+    i = Math.max(0, Math.min(figs.length - 1, i));
+    var f = figs[i];
+    rail.scrollTo({ left: f.offsetLeft - (rail.clientWidth - f.offsetWidth) / 2, behavior: "smooth" });
+  }
+  prev.addEventListener("click", function () { go(cur - 1); });
+  next.addEventListener("click", function () { go(cur + 1); });
+  paint();
 
   var viewer = document.getElementById("viewer"), vi = document.getElementById("vi"), vt = document.getElementById("vt"), last;
   function close() { viewer.classList.remove("open"); document.body.style.overflow = ""; if (last) last.focus(); }
