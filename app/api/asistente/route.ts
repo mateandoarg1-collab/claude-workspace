@@ -229,7 +229,7 @@ export async function POST(req: Request) {
     return Response.json({ texto, acciones });
   } catch (e: unknown) {
     if (e instanceof Anthropic.RateLimitError) return Response.json({ error: 'Claude está saturado, probá en un minuto' }, { status: 429 });
-    if (e instanceof Anthropic.APIError) return Response.json({ error: `Claude ${e.status}: ${e.message}` }, { status: 502 });
+    if (e instanceof Anthropic.APIError) return Response.json({ error: 'El asistente no está disponible en este momento. Avisale a Juampi', detalle: `Claude ${e.status}: ${e.message}` }, { status: 502 });
     return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
   }
 }
