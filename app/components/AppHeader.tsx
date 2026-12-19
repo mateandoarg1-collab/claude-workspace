@@ -24,6 +24,7 @@ const NAV: Array<Item & { sub?: Item[] }> = [
   },
   { href: '/ventas-sku', label: 'ITEMS VENDIDOS' },
   { href: '/costos-fijos', label: 'Costos fijos' },
+  { href: '/punto-equilibrio', label: 'Punto de equilibrio' },
   {
     href: '/full',
     label: 'China',
