@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Local comercial & oficinas · Constitución y Artigas · Cipolletta Arquitectura</title>
+<meta name="description" content="Local comercial de 380 m² en planta baja y cuatro plantas de oficinas flexibles de 160 m² en la esquina de Av. Constitución y Artigas, Mar del Plata.">
+<meta property="og:title" content="Local comercial & oficinas · Constitución y Artigas">
+<meta property="og:description" content="380 m² de local en planta baja + 4 plantas de oficinas flexibles. Mar del Plata. Cipolletta Arquitectura.">
+<meta property="og:image" content="https://cipolletta-constitucion.vercel.app/img/fachada.jpg">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#262524">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="img/fachada.jpg">
+<style>
+  :root {
+    --ink: #262524;
+    --ink-2: #3a3938;
+    --stone: #e8e7e1;
+    --paper: #f6f5f1;
+    --muted: #77746e;
+    --line: #d5d3cb;
+    --glow: #d9a868;
+    --wa: #1faa59;
+    --bar: 76px;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: Montserrat, "Helvetica Neue", Arial, sans-serif;
+    font-weight: 300;
+    color: var(--ink);
+    background: var(--paper);
+    line-height: 1.65;
+    padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom));
+    -webkit-font-smoothing: antialiased;
+  }
+  img { display: block; max-width: 100%; }
+  a { color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
+
+  /* Portada */
+  .hero {
+    position: relative;
+    min-height: 100svh;
+    background: var(--ink) url(img/fachada.jpg) center 35% / cover no-repeat;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .hero::before {
+    content: "";
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(20,19,18,.55) 0%, rgba(20,19,18,0) 22%, rgba(20,19,18,0) 45%, rgba(20,19,18,.88) 100%);
+  }
+  .hero > * { position: relative; }
+  .hero-top { padding: 26px 22px 0; display: flex; justify-content: center; }
+  .logo { width: 150px; height: auto; }
+  .logo.on-dark { filter: invert(1); mix-blend-mode: screen; }
+  .logo.on-light { mix-blend-mode: multiply; }
+  .hero-bottom { padding: 0 22px calc(var(--bar) + 34px); max-width: 1080px; width: 100%; margin: 0 auto; }
+  .eyebrow {
+    font-size: 11px; font-weight: 500; letter-spacing: .28em; text-transform: uppercase;
+    color: var(--glow);
+  }
+  h1 {
+    font-weight: 600; font-size: clamp(34px, 10vw, 68px); line-height: 1.02;
+    letter-spacing: -.01em; text-transform: uppercase; margin: 12px 0 14px;
+    text-wrap: balance;
+  }
+  .hero p { font-size: 17px; font-weight: 300; opacity: .92; }
+  .scroll {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: 26px;
+    font-size: 12px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase;
+    text-decoration: none; color: #fff; opacity: .85;
+  }
+  .scroll svg { width: 14px; height: 14px; }
+
+  /* Números */
+  .facts { background: var(--ink); color: #fff; }
+  .facts .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; padding: 0; background: rgba(255,255,255,.12); }
+  .fact { background: var(--ink); padding: 26px 22px; }
+  .fact b { display: block; font-weight: 400; font-size: 34px; line-height: 1; letter-spacing: -.01em; }
+  .fact b small { font-size: 16px; font-weight: 300; margin-left: 3px; }
+  .fact span { display: block; margin-top: 8px; font-size: 12.5px; line-height: 1.4; opacity: .7; }
+
+  section { padding: 64px 0; }
+  h2 {
+    font-weight: 500; font-size: 13px; letter-spacing: .26em; text-transform: uppercase;
+    margin-bottom: 22px; display: flex; align-items: center; gap: 14px;
+  }
+  h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  h3 { font-weight: 400; font-size: clamp(24px, 6.4vw, 36px); line-height: 1.18; margin-bottom: 16px; text-wrap: balance; }
+  p.body { font-size: 16px; color: #45433f; max-width: 62ch; }
+  p.body + p.body { margin-top: 14px; }
+
+  .split { display: grid; gap: 30px; }
+
+  /* Galería */
+  .gallery { background: var(--ink); color: #fff; padding: 56px 0 44px; }
+  .gallery h2::after { background: rgba(255,255,255,.2); }
+  .rail {
+    display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory;
+    padding: 0 22px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail figure { flex: 0 0 86%; scroll-snap-align: center; }
+  .rail img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--ink-2); }
+  .rail figcaption { font-size: 12.5px; opacity: .65; margin-top: 10px; }
+  .count { text-align: center; font-size: 12px; letter-spacing: .2em; opacity: .6; margin-top: 18px; font-variant-numeric: tabular-nums; }
+
+  /* Planos */
+  .plans { display: grid; gap: 14px; margin-top: 30px; }
+  .plan {
+    background: #fff; border: 1px solid var(--line); padding: 12px 12px 0;
+    cursor: zoom-in; font: inherit; color: inherit; text-align: left; width: 100%;
+  }
+  .plan img { width: 100%; }
+  .plan span {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 12px 2px; font-size: 13px; font-weight: 400;
+  }
+  .plan span i { font-style: normal; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+
+  .alt { background: var(--stone); }
+
+  /* Materialidad */
+  .mats { list-style: none; padding: 0; border-top: 1px solid var(--line); }
+  .mats li { padding: 17px 0; border-bottom: 1px solid var(--line); font-size: 15.5px; display: flex; gap: 16px; }
+  .mats li::before { content: attr(data-n); font-size: 11px; font-weight: 500; letter-spacing: .1em; color: var(--muted); padding-top: 4px; }
+
+  /* Ubicación */
+  .addr { font-size: clamp(26px, 7vw, 40px); font-weight: 400; line-height: 1.15; }
+  .addr small { display: block; font-size: 15px; font-weight: 300; color: var(--muted); margin-top: 8px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    min-height: 52px; padding: 0 24px; border: 1px solid var(--ink);
+    font-size: 13px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; text-decoration: none;
+  }
+  .btn svg { width: 18px; height: 18px; flex: none; }
+  .btn.wa { background: var(--wa); border-color: var(--wa); color: #fff; }
+  .btn.light { border-color: rgba(255,255,255,.45); color: #fff; }
+
+  /* Contacto */
+  .contact { background: var(--ink); color: #fff; text-align: center; padding: 72px 0 64px; }
+  .contact .logo { width: 190px; margin: 0 auto 30px; }
+  .contact h3 { margin-bottom: 10px; }
+  .contact p { opacity: .75; margin-bottom: 30px; }
+  .contact .btns { display: grid; gap: 12px; max-width: 380px; margin: 0 auto; }
+  .contact .btn { width: 100%; }
+  .contact .btn.light { text-transform: none; letter-spacing: .02em; font-size: 14.5px; font-weight: 400; }
+
+  /* Barra fija */
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: rgba(246,245,241,.94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--line);
+  }
+  .bar .btn { width: 100%; max-width: 520px; margin: 0 auto; display: flex; }
+
+  /* Visor de planos */
+  .viewer { position: fixed; inset: 0; z-index: 40; background: #fff; display: none; flex-direction: column; }
+  .viewer.open { display: flex; }
+  .viewer header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 13.5px; font-weight: 400; }
+  .viewer button { font: inherit; font-size: 12px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; background: var(--ink); color: #fff; border: 0; min-height: 44px; padding: 0 18px; cursor: pointer; }
+  .viewer .pane { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; display: flex; }
+  .viewer img { margin: auto; width: 100%; max-width: none; cursor: zoom-in; }
+  .viewer img.big { width: 260%; cursor: zoom-out; }
+  .viewer footer { text-align: center; font-size: 12px; color: var(--muted); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+
+  :focus-visible { outline: 2px solid var(--glow); outline-offset: 3px; }
+
+  @media (min-width: 800px) {
+    .wrap { padding: 0 40px; }
+    .hero-bottom { padding-left: 40px; padding-right: 40px; }
+    .facts .wrap { grid-template-columns: repeat(4, 1fr); }
+    .fact { padding: 34px 40px; }
+    section { padding: 96px 0; }
+    .split { grid-template-columns: 1fr 1fr; gap: 64px; align-items: start; }
+    .rail { padding: 0 40px; gap: 16px; }
+    .rail figure { flex-basis: 58%; }
+    .plans.two { grid-template-columns: 1fr 1fr; }
+    .plans.three { grid-template-columns: repeat(3, 1fr); }
+    .viewer img.big { width: 180%; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-top"><img class="logo on-dark" src="img/logo.png" alt="Cipolletta Arquitectura" width="700" height="213"></div>
+  <div class="hero-bottom">
+    <div class="eyebrow">Mar del Plata · En obra</div>
+    <h1>Local comercial <span style="font-weight:300">&amp;</span> oficinas</h1>
+    <p>Esquina Constitución y Artigas.</p>
+    <a class="scroll" href="#proyecto">Ver proyecto
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v16M5 13l7 7 7-7"/></svg>
+    </a>
+  </div>
+</header>
+
+<div class="facts">
+  <div class="wrap">
+    <div class="fact"><b>380<small>m²</small></b><span>Local comercial en planta baja</span></div>
+    <div class="fact"><b>150<small>m²</small></b><span>Superficie descubierta</span></div>
+    <div class="fact"><b>4</b><span>Plantas de oficinas flexibles</span></div>
+    <div class="fact"><b>160<small>m²</small></b><span>Por planta, más servicios</span></div>
+  </div>
+</div>
+
+<section id="proyecto">
+  <div class="wrap split">
+    <div>
+      <h2>Presentación</h2>
+      <h3>Una esquina estratégica sobre avenida Constitución.</h3>
+    </div>
+    <div>
+      <p class="body">Ubicación en esquina sobre avenida Constitución, uno de los principales corredores comerciales de Mar del Plata. Cuenta con acceso comercial sobre esta avenida e ingreso independiente a las oficinas por calle Artigas.</p>
+      <p class="body">En planta baja, un amplio local adaptable a distintos rubros comerciales. Arriba, cuatro plantas flexibles con posibilidad de subdivisión en unidades independientes.</p>
+    </div>
+  </div>
+</section>
+
+<div class="gallery">
+  <div class="wrap"><h2>Imágenes</h2></div>
+  <div class="rail" id="rail">
+    <figure><img src="img/fachada2.jpg" alt="Fachada del edificio al atardecer, con el local vidriado en planta baja" loading="lazy"><figcaption>Fachada sobre la esquina</figcaption></figure>
+    <figure><img src="img/int-2.jpg" alt="Interior del local con frente vidriado de doble altura hacia la avenida" loading="lazy"><figcaption>Local · frente vidriado a la avenida</figcaption></figure>
+    <figure><img src="img/int-3.jpg" alt="Interior del local con entrepiso y escalera" loading="lazy"><figcaption>Local · doble altura y entrepiso</figcaption></figure>
+    <figure><img src="img/int-1.jpg" alt="Recepción del local con vista al entrepiso" loading="lazy"><figcaption>Local · recepción</figcaption></figure>
+    <figure><img src="img/int-4.jpg" alt="Planta de oficinas con mesa de reuniones y office en madera" loading="lazy"><figcaption>Oficinas · planta libre</figcaption></figure>
+    <figure><img src="img/int-5.jpg" alt="Oficinas con office de madera y puestos de trabajo" loading="lazy"><figcaption>Oficinas · office y puestos de trabajo</figcaption></figure>
+  </div>
+  <div class="count" id="count" aria-hidden="true">1 / 6</div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <h2>Local comercial</h2>
+        <h3>Planta libre, gran altura y posibilidad de entrepiso.</h3>
+      </div>
+      <div>
+        <p class="body">La planta baja está concebida como un espacio comercial versátil, con planta libre y una distribución adaptable a las necesidades de cada actividad.</p>
+        <p class="body">Su amplitud y generosa altura interior permiten múltiples configuraciones y brindan la posibilidad de incorporar un entrepiso técnico, optimizando el aprovechamiento del espacio según los requerimientos y el destino del local.</p>
+      </div>
+    </div>
+    <div class="plans two">
+      <button class="plan" data-src="img/pb-etapa1.jpg" data-t="Planta baja · 1era etapa"><img src="img/pb-etapa1.jpg" alt="Plano de planta baja del local comercial, primera etapa" loading="lazy"><span>Planta baja · 1era etapa <i>Ampliar</i></span></button>
+      <button class="plan" data-src="img/pb-etapa2.jpg" data-t="Planta baja · 2da etapa"><img src="img/pb-etapa2.jpg" alt="Plano de planta baja del local comercial, segunda etapa" loading="lazy"><span>Planta baja · 2da etapa <i>Ampliar</i></span></button>
+      <button class="plan" data-src="img/implantacion.jpg" data-t="Implantación"><img src="img/implantacion.jpg" alt="Plano de implantación en la esquina de Av. Constitución y Artigas" loading="lazy"><span>Implantación <i>Ampliar</i></span></button>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <h2>Oficinas</h2>
+        <h3>Espacios flexibles y funcionales.</h3>
+      </div>
+      <div>
+        <p class="body">El edificio cuenta con cuatro pisos destinados a oficinas, diseñados para adaptarse a distintas necesidades y modalidades de uso. Cada planta puede funcionar como un espacio integral de planta libre o subdividirse en dos o tres oficinas independientes.</p>
+        <p class="body">Todas las unidades cuentan con acceso desde calle Artigas y conexión a los servicios, garantizando versatilidad, funcionalidad y comodidad para cada usuario.</p>
+      </div>
+    </div>
+    <div class="plans three">
+      <button class="plan" data-src="img/of-1.jpg" data-t="Planta completa"><img src="img/of-1.jpg" alt="Plano de planta de oficinas como espacio único" loading="lazy"><span>Planta completa <i>Ampliar</i></span></button>
+      <button class="plan" data-src="img/of-2.jpg" data-t="Dos oficinas"><img src="img/of-2.jpg" alt="Plano de planta subdividida en dos oficinas" loading="lazy"><span>Dos oficinas <i>Ampliar</i></span></button>
+      <button class="plan" data-src="img/of-3.jpg" data-t="Tres oficinas"><img src="img/of-3.jpg" alt="Plano de planta subdividida en tres oficinas" loading="lazy"><span>Tres oficinas <i>Ampliar</i></span></button>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap split">
+    <div>
+      <h2>Materialidad</h2>
+      <h3>Detalles de primera calidad.</h3>
+    </div>
+    <ul class="mats">
+      <li data-n="01">Pisos y revestimientos de porcelanato de primera calidad.</li>
+      <li data-n="02">Estructura de hormigón casetonado a la vista.</li>
+      <li data-n="03">Artefactos sanitarios y griferías de primera calidad.</li>
+      <li data-n="04">Carpinterías de aluminio ALUAR, línea Frente Integral IBM.</li>
+      <li data-n="05">Vidrios laminados de seguridad.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap split">
+    <div>
+      <h2>Ubicación</h2>
+      <p class="addr">Artigas 994<small>Esquina Av. Constitución · Mar del Plata</small></p>
+    </div>
+    <div>
+      <a class="btn" href="https://www.google.com/maps/search/?api=1&query=Artigas+994%2C+Mar+del+Plata" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>
+        Abrir en Google Maps
+      </a>
+    </div>
+  </div>
+</section>
+
+<footer class="contact" id="contacto">
+  <div class="wrap">
+    <img class="logo on-dark" src="img/logo.png" alt="Cipolletta Arquitectura" width="700" height="213">
+    <h3>¿Te interesa el proyecto?</h3>
+    <p>Escribinos y te pasamos toda la información.</p>
+    <div class="btns">
+      <a class="btn wa" data-wa href="#">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.600 15.100L2 22l5-1.300A10 10 0 1 0 12 2zm0 1.800a8.200 8.200 0 1 1-4.200 15.200l-.300-.200-3 .800.800-2.900-.200-.300A8.200 8.200 0 0 1 12 3.800zm-3.200 4c-.200 0-.500.100-.700.400-.300.300-1 1-1 2.300s1 2.700 1.100 2.900c.100.200 2 3.100 4.900 4.200 2.400.900 2.900.800 3.400.700.500-.100 1.700-.700 1.900-1.300.200-.700.200-1.200.200-1.300-.100-.100-.300-.200-.500-.300l-1.900-.900c-.300-.100-.500-.100-.700.200l-.800 1c-.100.200-.300.200-.600.100-.300-.200-1.200-.500-2.200-1.400-.800-.700-1.400-1.600-1.500-1.900-.200-.300 0-.400.100-.600l.400-.500.300-.500v-.500l-.900-2.100c-.200-.500-.400-.500-.600-.500z"/></svg>
+        WhatsApp 2291-513168
+      </a>
+      <a class="btn light" href="mailto:arqcipolletta@gmail.com?subject=Consulta%20Constituci%C3%B3n%20y%20Artigas">arqcipolletta@gmail.com</a>
+      <a class="btn light" href="https://www.instagram.com/cipolletta.arq/" target="_blank" rel="noopener">@cipolletta.arq</a>
+    </div>
+  </div>
+</footer>
+
+<div class="bar">
+  <a class="btn wa" data-wa href="#">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.600 15.100L2 22l5-1.300A10 10 0 1 0 12 2zm0 1.800a8.200 8.200 0 1 1-4.200 15.200l-.300-.200-3 .800.800-2.900-.200-.300A8.200 8.200 0 0 1 12 3.800zm-3.200 4c-.200 0-.500.100-.700.400-.300.300-1 1-1 2.300s1 2.700 1.100 2.900c.100.200 2 3.100 4.900 4.200 2.400.900 2.900.800 3.400.700.500-.100 1.700-.700 1.900-1.300.200-.700.200-1.200.200-1.300-.100-.100-.300-.200-.500-.300l-1.900-.900c-.300-.100-.500-.100-.700.200l-.800 1c-.100.200-.300.200-.600.100-.300-.200-1.200-.500-2.200-1.400-.800-.700-1.400-1.600-1.500-1.900-.200-.300 0-.400.100-.600l.400-.500.300-.500v-.500l-.900-2.100c-.200-.500-.400-.500-.600-.500z"/></svg>
+    Consultar por WhatsApp
+  </a>
+</div>
+
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Plano ampliado">
+  <header><span id="vt"></span><button id="vx" type="button">Cerrar</button></header>
+  <div class="pane"><img id="vi" alt=""></div>
+  <footer>Tocá el plano para acercar o alejar</footer>
+</div>
+
+<script>
+  var WA = "https://wa.me/5492291513168?text=" + encodeURIComponent("Hola! Vi el proyecto de Constitución y Artigas y me gustaría recibir más información.");
+  document.querySelectorAll("[data-wa]").forEach(function (a) { a.href = WA; a.target = "_blank"; a.rel = "noopener"; });
+
+  var rail = document.getElementById("rail"), count = document.getElementById("count");
+  var figs = rail.querySelectorAll("figure");
+  rail.addEventListener("scroll", function () {
+    var mid = rail.scrollLeft + rail.clientWidth / 2, best = 0, d = Infinity;
+    figs.forEach(function (f, i) {
+      var c = f.offsetLeft + f.offsetWidth / 2, x = Math.abs(c - mid);
+      if (x < d) { d = x; best = i; }
+    });
+    count.textContent = (best + 1) + " / " + figs.length;
+  }, { passive: true });
+
+  var viewer = document.getElementById("viewer"), vi = document.getElementById("vi"), vt = document.getElementById("vt"), last;
+  function close() { viewer.classList.remove("open"); document.body.style.overflow = ""; if (last) last.focus(); }
+  document.querySelectorAll(".plan").forEach(function (b) {
+    b.addEventListener("click", function () {
+      last = b; vi.src = b.dataset.src; vi.alt = b.querySelector("img").alt; vi.classList.remove("big");
+      vt.textContent = b.dataset.t; viewer.classList.add("open"); document.body.style.overflow = "hidden";
+      document.getElementById("vx").focus();
+    });
+  });
+  vi.addEventListener("click", function () { vi.classList.toggle("big"); });
+  document.getElementById("vx").addEventListener("click", close);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && viewer.classList.contains("open")) close(); });
+</script>
+</body>
+</html>
