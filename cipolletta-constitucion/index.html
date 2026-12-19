@@ -361,16 +361,19 @@
       if (x < d) { d = x; best = i; }
     });
     cur = best; paint();
+    clearTimeout(idle); idle = setTimeout(function () { want = null; }, 200);
   }, { passive: true });
+  var want = null, idle;
   var cur = 0, prev = document.getElementById("prev"), next = document.getElementById("next");
   function paint() { count.textContent = (cur + 1) + " / " + figs.length; prev.disabled = cur === 0; next.disabled = cur === figs.length - 1; }
   function go(i) {
     i = Math.max(0, Math.min(figs.length - 1, i));
+    want = i;
     var f = figs[i];
     rail.scrollTo({ left: f.offsetLeft - (rail.clientWidth - f.offsetWidth) / 2, behavior: "smooth" });
   }
-  prev.addEventListener("click", function () { go(cur - 1); });
-  next.addEventListener("click", function () { go(cur + 1); });
+  prev.addEventListener("click", function () { go((want === null ? cur : want) - 1); });
+  next.addEventListener("click", function () { go((want === null ? cur : want) + 1); });
   paint();
 
   var viewer = document.getElementById("viewer"), vi = document.getElementById("vi"), vt = document.getElementById("vt"), last;
