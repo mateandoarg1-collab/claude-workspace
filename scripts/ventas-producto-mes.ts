@@ -125,8 +125,10 @@ const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCa
     try { items = JSON.parse(String(f[15] || '[]')); } catch { continue; }
     for (const it of items) {
       const cant = Number(it.cant) || 0;
-      const m = String(it.nombre).match(/^(.*?)\s*\((.*)\)\s*$/);
-      const base = m ? m[1] : String(it.nombre);
+      // sin las marcas de la caja: " [LOCAL]" (producto propio del local) y " [PRECIO ESPECIAL, lista $…]"
+      const limpio = String(it.nombre).replace(/\s*\[[^\]]*\]/g, '').trim();
+      const m = limpio.match(/^(.*?)\s*\((.*)\)\s*$/);
+      const base = m ? m[1] : limpio;
       const partes = m ? m[2].split('·').map((p) => p.trim()) : [];
       const bombilla = partes.some((p) => /^c\/\s*bombilla/i.test(p));
       const variante = partes.filter((p) => !/^c\/\s*bombilla/i.test(p)).join(' ');
