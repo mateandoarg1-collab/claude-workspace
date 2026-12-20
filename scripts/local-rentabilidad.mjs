@@ -30,16 +30,20 @@ const leerEnv = (archivo) =>
 const auth = new google.auth.GoogleAuth({ keyFile: join(CLAVES, '.mateando-credentials.json'), scopes: ['https://www.googleapis.com/auth/spreadsheets'] });
 const sheets = google.sheets({ version: 'v4', auth });
 const r2 = (n) => Math.round(n * 100) / 100;
-const get = async (id, range) => (await sheets.spreadsheets.values.get({ spreadsheetId: id, range, valueRenderOption: 'UNFORMATTED_VALUE' }).catch(() => null))?.data.values ?? [];
+// sin .catch: si una lectura falla el script se corta y la pestaña queda como estaba (mejor un rato atrasada que mal)
+const get = async (id, range) => (await sheets.spreadsheets.values.get({ spreadsheetId: id, range, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [];
 
 // Costos por SKU (igual que tienda-rentabilidad.mjs): base → override → planilla Costos JP (manda) + a mano por producto.
 async function costosSku() {
   const costos = JSON.parse(readFileSync(new URL('./cmv/costos_base.json', import.meta.url), 'utf8'));
   const override = JSON.parse(readFileSync(new URL('./cmv/costos_override.json', import.meta.url), 'utf8'));
   for (const [k, v] of Object.entries(override)) if (!k.startsWith('_')) costos[k] = v;
-  const hojas = (await sheets.spreadsheets.get({ spreadsheetId: COSTOS_JP })).data.sheets.map((h) => h.properties.title);
-  for (const h of hojas.filter((h) => !['BASE scalify', 'Hoja 22'].includes(h))) {
-    const filas = (await sheets.spreadsheets.values.get({ spreadsheetId: COSTOS_JP, range: `'${h}'!F2:G400` })).data.values ?? []; // con formato: "$ 12.345"
+  const hojas = (await sheets.spreadsheets.get({ spreadsheetId: COSTOS_JP, fields: 'sheets.properties.title' })).data.sheets.map((h) => h.properties.title);
+  // todas las pestañas en UNA lectura (20-dic-2026: corre cada 15 min y el cupo de Sheets, 60 lecturas/min, es el mismo
+  // de la caja y del resto de los scripts; antes era una lectura por pestaña)
+  const rangos = hojas.filter((h) => !['BASE scalify', 'Hoja 22'].includes(h)).map((h) => `'${h}'!F2:G400`);
+  const leidas = (await sheets.spreadsheets.values.batchGet({ spreadsheetId: COSTOS_JP, ranges: rangos })).data.valueRanges ?? [];
+  for (const { values: filas = [] } of leidas) { // con formato: "$ 12.345"
     for (const [sku, c] of filas) {
       const n = Number(String(c ?? '').replace(/[$\s.]/g, '').replace(',', '.'));
       if (String(sku ?? '').trim() && c && n > 0) costos[String(sku).trim()] = n;
@@ -90,7 +94,11 @@ async function comisionMP(id) {
   return null;
 }
 
-const filas = (await get(EFECTIVO, "'Ventas Caja'!A2:U")).filter((f) => f[0] && f[14] !== 'anulada');
+// Si la lectura falla (p. ej. cupo de Sheets agotado) el script se corta acá y NO borra la pestaña.
+// 20-dic-2026: una lectura fallida devolvió [] y la pestaña quedó vacía ("0 ventas").
+const crudas = await get(EFECTIVO, "'Ventas Caja'!A2:U");
+if (crudas.length < 100) throw new Error(`«Ventas Caja» devolvió solo ${crudas.length} filas: no toco «${TAB}»`);
+const filas = crudas.filter((f) => f[0] && f[14] !== 'anulada');
 const ventas = [];
 for (const f of filas) {
   let items = []; try { items = JSON.parse(f[15] || '[]'); } catch {}
