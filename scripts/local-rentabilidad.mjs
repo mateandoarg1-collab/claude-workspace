@@ -112,13 +112,16 @@ const tasaProm = conMP.length ? conMP.reduce((s, v) => s + comisiones.get(v.nro)
 
 const ahora = new Date().toISOString();
 const salida = ventas.map((v) => {
-  const c = cmvPor.get(v.nro) ?? { cmv: 0, empaque: 0, sin_costo_n: [], sin_regla: [] };
+  const c = cmvPor.get(v.nro) ?? { cmv: 0, empaque: 0, despacho: 0, sin_costo_n: [], sin_regla: [] };
+  // bolsa del local: cmv_orden.py la devuelve en «despacho» (chica o grande según lo vendido) + la calco en «empaque».
+  // Hasta el 20-dic-2026 no se restaba la bolsa.
+  const bolsa = c.empaque + (c.despacho ?? 0);
   const fact = tarjeta(v), transf = v.pagos.filter((p) => p.medio === 'Transferencia').reduce((s, p) => s + p.pesos, 0);
   const comision = fact ? (comisiones.get(v.nro) ?? fact * tasaProm) : 0;
   const iva = fact - fact / IVA, iibb = (fact / IVA) * IIBB, debcred = fact * DEB_CRED, financiera = transf * FINANCIERA;
-  const ganancia = v.total - c.cmv - c.empaque - comision - iva - iibb - debcred - financiera;
+  const ganancia = v.total - c.cmv - bolsa - comision - iva - iibb - debcred - financiera;
   const sinCosto = [...new Set([...(c.sin_costo_n ?? []), ...(c.sin_regla ?? [])])].join(' | ');
-  return [v.nro, v.fecha, v.dia, v.total, r2(c.cmv), r2(c.empaque), r2(comision), r2(iva), r2(iibb), r2(debcred), r2(financiera), r2(ganancia), sinCosto, ahora, v.sucursal];
+  return [v.nro, v.fecha, v.dia, v.total, r2(c.cmv), r2(bolsa), r2(comision), r2(iva), r2(iibb), r2(debcred), r2(financiera), r2(ganancia), sinCosto, ahora, v.sucursal];
 });
 const meta = await sheets.spreadsheets.get({ spreadsheetId: EFECTIVO, fields: 'sheets.properties.title' });
 if (!meta.data.sheets.some((s) => s.properties.title === TAB))

@@ -47,6 +47,9 @@ REGLAS = [
     (r'KIT MATERO OFFICE ROMA', lambda t: R('CANA-ROM-7031', 'TER-MAT-5001', 'MATE-ACE-3007', 'YERB-GAM-8011', BOMB), 'ok'),
     (r'KIT MATERO ROMA .*RANCHERO 4\.0', lambda t: R('CANA-ROM-7029', 'TER-MAT-5002', 'MATE-MAD-2015', 'YERB-GAM-8008', BOMB), 'ok'),
     (r'KIT MATERO ROMA .*RANCHERO ROSA', lambda t: R('CANA-ROM-7029', 'TER-MAT-5002', 'MATE-MAD-2021', 'YERB-GAM-8008', BOMB), 'ok'),
+    # 20-dic-2026: el beige no tenía regla y caía en "YERBERA GAMUZA" (costaba solo la yerbera). Foto de la tienda:
+    # matera Roma beige + termo beige 1 L + mate ranchero vaca + yerbera gamuza marrón + bombilla.
+    (r'KIT MATERO ROMA TERMO BEIGE', lambda t: R('CANA-ROM-7032', 'TER-MAT-5004', 'MATE-MAD-2003', 'YERB-GAM-8008', BOMB), 'ok'),
     (r'KIT MATERO ROMA .*MATE ACERO', lambda t: R('CANA-ROM-7029', 'TER-MAT-5002', 'MATE-ACE-3008', 'YERB-GAM-8008', BOMB), 'ok'),
     (r'^MATERA ROMA', lambda t: R({'NEGR': 'CANA-ROM-7031', 'BEIGE': 'CANA-ROM-7032'}.get(next((k for k in ('NEGR', 'BEIGE') if k in t), ''), 'CANA-ROM-7029')), 'ok'),
     # Kits matero (28-nov-2026): termo + mate Flow del mismo color + bombilla de acero, para que el stock descuente cada pieza.
