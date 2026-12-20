@@ -26,6 +26,9 @@ probó Hetzner manteniendo la sesión para que GitHub Actions leyera Métricas; 
   `scripts/tienda-rentabilidad.mjs` con las claves en `/root/mateando/claves` (`.mercadopago`, `.meta-ads`,
   `.mateando-oauth.json`, `.mateando-gads-token.json`, las copió Juampi; `.mateando-credentials.json` → `../sa.json`).
   Antes corría en launchd de la Mac (`com.mateando.tienda-rentabilidad`, ahora desactivado).
+- Rentabilidad del local sola, cada 15 min (`scripts/servidor/local-rentabilidad.sh`, a los 2, 17, 32 y 47 →
+  `/var/log/local-rentabilidad.log`, desde el 20-dic-2026). Comparte el candado `/root/mateando/.local-rentabilidad` con el
+  paso del local de `tienda-rentabilidad.sh`. Comisiones de MP ya consultadas en `/root/.cache/mateando-local-comisiones-mp.json`.
 - Seguimiento Andreani (`/envios`, desde 11-dic-2026): `scripts/servidor/andreani-seguimiento.py` a los 15 y 45 →
   `/var/log/andreani-seguimiento.log`. Lee las ventas con etiqueta de Andreani de la base de la app de despacho
   (`/root/despacho/app/despachos.db`), consulta las trazas con `andreani_api.py` de esa app (clave en `/root/.andreani-api`,

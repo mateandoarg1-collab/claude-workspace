@@ -1,6 +1,7 @@
 // Rentabilidad de la caja del local (mateando-local.vercel.app), venta por venta → pestaña "Rentabilidad Local" de la
 // planilla de efectivo del local. La lee /api/local-metricas (solapa Métricas, con clave). Corre en DonWeb después
-// de tienda-rentabilidad.mjs (scripts/servidor/tienda-rentabilidad.sh, cada hora).
+// de tienda-rentabilidad.mjs (scripts/servidor/tienda-rentabilidad.sh, cada hora) y además sola cada 15 min
+// (scripts/servidor/local-rentabilidad.sh, desde el 20-dic-2026).
 //   - Costo de producto: mismas reglas que el CMV de /canales y la rentabilidad de la tienda (scripts/cmv/cmv_orden.py
 //     con local=true → una bolsa PACK-BOL-11001 por pedido, sin caja de despacho). En el local TODOS los pedidos llevan
 //     bolsa (Juampi, 9-nov-2026). Costos a mano por producto: pestaña costos_tienda (nombre → costo sin IVA); los
@@ -10,9 +11,9 @@
 //   - Transferencia: 3,25% de la financiera, sin factura. Efectivo, USD y EUR: nada.
 //   node scripts/local-rentabilidad.mjs
 import { execFileSync } from 'child_process';
-import { readFileSync, rmSync, writeFileSync } from 'fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { homedir, tmpdir } from 'os';
-import { join } from 'path';
+import { dirname, join } from 'path';
 import { google } from 'googleapis';
 import { armarManuales } from './cmv/costos-manuales.mjs';
 
@@ -70,10 +71,19 @@ async function reconstruir(it) {
 }
 
 const MP = leerEnv('.mercadopago').MERCADOPAGO_ACCESS_TOKEN;
+// Caché de comisiones de pagos aprobados (20-dic-2026: el cálculo pasó de cada hora a cada 15 min; sin caché consultaba
+// a MP todos los pagos de la caja en cada vuelta). Un pago aprobado no cambia su comisión.
+const CACHE = process.env.MATEANDO_CACHE_MP ?? join(homedir(), '.cache', 'mateando-local-comisiones-mp.json');
+let cache = {}; try { cache = JSON.parse(readFileSync(CACHE, 'utf8')); } catch {}
 async function comisionMP(id) {
+  if (cache[id] != null) return cache[id];
   for (let i = 0; i < 4; i++) {
     const r = await fetch(`https://api.mercadopago.com/v1/payments/${id}`, { headers: { Authorization: `Bearer ${MP}` } }).catch(() => null);
-    if (r?.ok) { const p = await r.json(); return (p.fee_details ?? []).filter((f) => f.fee_payer !== 'payer').reduce((s, f) => s + (f.amount || 0), 0); }
+    if (r?.ok) {
+      const p = await r.json(), c = (p.fee_details ?? []).filter((f) => f.fee_payer !== 'payer').reduce((s, f) => s + (f.amount || 0), 0);
+      if (p.status === 'approved') cache[id] = c;
+      return c;
+    }
     if (r?.status === 404) return null;
     await new Promise((ok) => setTimeout(ok, 1500 * (i + 1)));
   }
@@ -106,6 +116,7 @@ const cmvPor = new Map(cmv.map((c) => [Number(c.id), c]));
 // comisión de MP: la real; si no se encontró el pago, el promedio de las encontradas (o 6%)
 const comisiones = new Map();
 for (const v of ventas) if (v.mp) comisiones.set(v.nro, await comisionMP(v.mp));
+try { mkdirSync(dirname(CACHE), { recursive: true }); writeFileSync(CACHE, JSON.stringify(cache)); } catch (e) { console.log(`No pude guardar el caché de comisiones: ${e.message}`); }
 const tarjeta = (v) => v.pagos.filter((p) => FACTURA.has(p.medio)).reduce((s, p) => s + p.pesos, 0);
 const conMP = ventas.filter((v) => comisiones.get(v.nro) != null && tarjeta(v));
 const tasaProm = conMP.length ? conMP.reduce((s, v) => s + comisiones.get(v.nro), 0) / conMP.reduce((s, v) => s + tarjeta(v), 0) : 0.06;
