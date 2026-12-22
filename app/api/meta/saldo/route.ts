@@ -43,7 +43,7 @@ export const GET = conCache(async () => {
     ]);
     const vistas = new Set<string>();
     const cuentas = grupos.flat().filter((c) => !vistas.has(c.id) && vistas.add(c.id));
-    return Response.json({ cuentas, umbral: 300_000, actualizado: new Date().toISOString() });
+    return Response.json({ cuentas, umbral: 200_000, actualizado: new Date().toISOString() });
   } catch (e) {
     return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
   }
