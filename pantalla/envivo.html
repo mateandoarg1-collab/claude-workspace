@@ -20,7 +20,9 @@ a{color:#10b981}
 </style>
 </head>
 <body>
-<h1>Pantalla del local MDP</h1>
+<div style="display:flex;gap:8px;margin-bottom:10px"><a id="tm" href="/envivo?local=mdp" style="flex:1;text-align:center;padding:10px;border-radius:10px;border:1px solid #2a3a2a;color:#cfe;text-decoration:none;font-weight:600">Tele MDP</a><a id="tp" href="/envivo?local=palermo" style="flex:1;text-align:center;padding:10px;border-radius:10px;border:1px solid #2a3a2a;color:#cfe;text-decoration:none;font-weight:600">Tele Palermo</a></div>
+<h1 id="titulo">Pantalla del local MDP</h1>
+<script>{const l=new URLSearchParams(location.search).get('local')||'mdp';const b=document.getElementById(l==='palermo'?'tp':'tm');b.style.background='#10b981';b.style.color='#000';document.getElementById('titulo').textContent='Pantalla del local '+(l==='palermo'?'Palermo':'MDP');}</script>
 <div id="estado"><span class="dot"></span><span id="txt">Conectando…</span></div>
 <div class="marco"><video id="v" muted playsinline autoplay loop></video></div>
 <div id="info"></div>
