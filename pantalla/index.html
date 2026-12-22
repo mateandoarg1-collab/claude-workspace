@@ -14,6 +14,7 @@ img{display:none}
 <body>
 <video id="v" muted playsinline></video>
 <img id="f" alt="">
+<canvas id="c" style="position:absolute;inset:0;width:100%;height:100%;display:none"></canvas>
 <script>
 // Reproductor de la pantalla del local MDP: pasa en loop lo que Nacho sube en /subir.
 // La tele Samsung tiene UN solo decodificador de video: se usa un único <video>.
@@ -49,6 +50,18 @@ function encolarProximo() {
   proximo = q;
 }
 
+const c = document.getElementById('c');
+function congelarCuadro() {
+  try {
+    if (!v.videoWidth || f.style.display === 'block') return;
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    c.style.objectFit = 'cover'; c.style.display = 'block';
+  } catch (e) {}
+}
+function soltarCuadro() { c.style.display = 'none'; }
+v.addEventListener('timeupdate', () => { if (c.style.display === 'block' && v.currentTime > 0.05) soltarCuadro(); });
+setInterval(() => { if (c.style.display === 'block' && v.paused) soltarCuadro(); }, 3000);
 let finFoto = null;
 function mostrar(x) {
   const viejo = actual;
@@ -60,6 +73,7 @@ function mostrar(x) {
     finFoto = setTimeout(cuandoTermina, FOTO_SEG * 1000);
   } else {
     f.style.display = 'none';
+    congelarCuadro(); // tapa el negro del cambio con el último cuadro
     v.src = x.url;
     v.play().catch(() => avanzar());
   }
