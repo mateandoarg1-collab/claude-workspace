@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pantalla MDP · Subir videos</title>
 <style>
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tab{flex:1;padding:12px;border-radius:10px;border:1px solid #2a3a2a;background:#111a12;color:#cfe;font-size:16px;font-weight:600}.tab.on{background:#10b981;color:#000;border-color:#10b981}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,Helvetica,Arial,sans-serif;background:#0f1410;color:#e8efe6;padding:20px;max-width:640px;margin:auto}
 h1{font-size:22px;margin-bottom:4px}
@@ -27,7 +28,7 @@ button:disabled{opacity:.5}
 </head>
 <body>
 <h1>Pantalla del local MDP</h1>
-<div class="sub">Lo que subas acá se pasa en la tele, en loop, en este orden. · <a href="/envivo" style="color:#10b981">Ver la tele en vivo</a></div>
+<div class="sub">Lo que subas acá se pasa en la tele, en loop, en este orden. · <a id="envivo" href="/envivo" style="color:#10b981">Ver la tele en vivo</a></div>
 
 <div id="login" class="card">
   <p style="margin-bottom:10px">PIN</p>
@@ -37,6 +38,7 @@ button:disabled{opacity:.5}
 </div>
 
 <div id="app" class="hidden">
+  <div class="tabs"><button class="tab" data-l="mdp" onclick="elegir('mdp')">Tele MDP</button><button class="tab" data-l="palermo" onclick="elegir('palermo')">Tele Palermo</button></div>
   <div class="card">
     <label class="btn" for="file">+ Subir videos</label>
     <input id="file" type="file" accept="video/*,image/*" multiple class="hidden">
@@ -53,6 +55,9 @@ button:disabled{opacity:.5}
 import { upload } from 'https://esm.sh/@vercel/blob@2.9.0/client';
 const $ = id => document.getElementById(id);
 let PIN = localStorage.getItem('pantallaPin') || '';
+let LOCAL = localStorage.getItem('pantallaLocal') || 'mdp';
+const PREF = { mdp: 'videos/', palermo: 'palermo/' };
+window.elegir = l => { LOCAL = l; localStorage.setItem('pantallaLocal', l); document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.l === l)); listar(); $('envivo').href = '/envivo?local=' + l; };
 
 window.entrar = async () => {
   const p = $('pin').value.trim();
@@ -60,10 +65,10 @@ window.entrar = async () => {
   if (!r.ok) { $('lmsg').textContent = 'PIN incorrecto'; return; }
   PIN = p; localStorage.setItem('pantallaPin', p); mostrar();
 };
-async function mostrar() { $('login').classList.add('hidden'); $('app').classList.remove('hidden'); listar(); }
+async function mostrar() { $('login').classList.add('hidden'); $('app').classList.remove('hidden'); elegir(LOCAL); }
 
 async function listar() {
-  const l = await (await fetch('/api/list', { cache: 'no-store' })).json();
+  const l = await (await fetch('/api/list?local=' + LOCAL, { cache: 'no-store' })).json();
   $('cant').textContent = l.length;
   $('lista').innerHTML = l.length ? '' : '<div style="color:#8fa38a;font-size:14px">Todavía no hay nada. Subí el primer video.</div>';
   for (const v of l) {
@@ -87,7 +92,7 @@ $('file').onchange = async e => {
   for (const [k, f] of files.entries()) {
     $('msg').textContent = `Subiendo ${k + 1} de ${files.length}: ${f.name}`;
     try {
-      await upload('videos/' + f.name, f, { access: 'public', handleUploadUrl: '/api/upload', clientPayload: PIN, multipart: f.size > 50e6,
+      await upload(PREF[LOCAL] + f.name, f, { access: 'public', handleUploadUrl: '/api/upload', clientPayload: PIN, multipart: f.size > 50e6,
         onUploadProgress: p => fill.style.width = p.percentage + '%' });
     } catch (err) {
       $('msg').textContent = 'Error: ' + err.message;

@@ -32,7 +32,7 @@ let urlActual = '';
 const nombre = n => (n || '').replace(/^(?:h264|v720)_\d+_/, '').replace(/-[A-Za-z0-9]{20,}(\.\w+)?$/, '');
 async function actualizar() {
   let e = null;
-  try { e = await (await fetch('/api/estado', { cache: 'no-store' })).json(); } catch (err) {}
+  try { e = await (await fetch('/api/estado?local=' + (new URLSearchParams(location.search).get('local') || 'mdp'), { cache: 'no-store' })).json(); } catch (err) {}
   const est = document.getElementById('estado'), txt = document.getElementById('txt'), info = document.getElementById('info');
   if (!e || !e.recibido) { est.className = 'caida'; txt.textContent = 'Todavía no hay datos de la tele'; return; }
   const hace = Math.round((Date.now() - e.recibido) / 1000);

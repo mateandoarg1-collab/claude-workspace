@@ -5,7 +5,8 @@ export default async function handler(req, res) {
   const ua = req.headers['user-agent'] || '';
   console.log('TELE', ua.slice(0, 120), JSON.stringify(d));
   if (/SMART-TV|Tizen/i.test(ua)) {
-    await put('estado/tele.json', JSON.stringify({ ...d, recibido: Date.now() }),
+    const local = d.local === 'palermo' ? 'palermo' : 'mdp';
+    await put(local === 'mdp' ? 'estado/tele.json' : `estado/tele-${local}.json`, JSON.stringify({ ...d, recibido: Date.now() }),
       { access: 'public', contentType: 'application/json', addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 0 }).catch(() => {});
   }
   res.status(204).end();

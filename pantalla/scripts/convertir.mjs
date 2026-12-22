@@ -7,12 +7,15 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const { blobs } = await list({ prefix: 'videos/', limit: 1000 });
+// Una carpeta por local: MDP = videos/, Palermo = palermo/
+const blobs = [];
+for (const prefix of ['videos/', 'palermo/']) blobs.push(...(await list({ prefix, limit: 1000 })).blobs);
 const tmp = mkdtempSync(join(tmpdir(), 'pantalla-'));
 let n = 0;
 try {
   for (const b of blobs) {
-    const nombre = b.pathname.slice('videos/'.length);
+    const carpeta = b.pathname.slice(0, b.pathname.indexOf('/') + 1);
+    const nombre = b.pathname.slice(carpeta.length);
     if (/\.(jpe?g|png|webp|gif)$/i.test(nombre)) continue;
     if (nombre.startsWith('v720_')) continue; // ya convertido a 720p
     // La tele (Tizen 7, reproductor web) solo pasa fluido H.264 de hasta 720x1280: 1080x1920 va en cámara lenta
@@ -29,7 +32,7 @@ try {
     const m = nombre.match(/^h264_(\d+)_(.*)$/);
     const ts = m ? m[1] : new Date(b.uploadedAt).getTime();
     const base = (m ? m[2] : nombre).replace(/\.[^.]+$/, '');
-    const nuevo = `videos/v720_${ts}_${base}.mp4`;
+    const nuevo = `${carpeta}v720_${ts}_${base}.mp4`;
     const r = await put(nuevo, readFileSync(sal), { access: 'public', contentType: 'video/mp4', addRandomSuffix: false, allowOverwrite: true });
     await del(b.url);
     console.log(`  listo → ${r.pathname} (${(readFileSync(sal).length / 1048576).toFixed(0)} MB)`);

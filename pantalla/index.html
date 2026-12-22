@@ -22,6 +22,7 @@ img{display:none}
 // mientras pasa el actual; al terminar, el mismo reproductor cambia de fuente al instante.
 // Si el siguiente todavía no bajó, el actual vuelve a empezar en vez de congelarse.
 const FOTO_SEG = 10;
+const LOCAL = location.pathname.startsWith('/palermo') ? 'palermo' : 'mdp';
 const v = document.getElementById('v'), f = document.getElementById('f');
 let lista = [], idx = -1;
 let actual = null;   // {item, url}
@@ -30,7 +31,7 @@ let proximo = null;  // {p: Promise<{item,url}|null>, listo}
 const esFoto = n => /\.(jpe?g|png|webp|gif)$/i.test(n);
 
 async function cargar() {
-  try { const r = await fetch('/api/list', { cache: 'no-store' }); if (r.ok) lista = await r.json(); } catch (e) {}
+  try { const r = await fetch('/api/list?local=' + LOCAL, { cache: 'no-store' }); if (r.ok) lista = await r.json(); } catch (e) {}
 }
 
 async function bajar(item) {
@@ -119,7 +120,7 @@ setInterval(() => {
 const errores = [];
 window.onerror = (m) => errores.push(String(m).slice(0, 200));
 function reportar(extra) {
-  const d = { extra, n: lista.length, idx, sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller),
+  const d = { local: LOCAL, extra, n: lista.length, idx, sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller),
     actual: actual ? { src: actual.item.nombre.slice(0, 30), url: actual.item.url, t: v.currentTime.toFixed(1), dur: v.duration, paused: v.paused, rs: v.readyState, err: v.error && v.error.code, w: v.videoWidth, h: v.videoHeight } : null,
     proxListo: !!(proximo && proximo.listo), errores: errores.splice(0) };
   fetch('/api/log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) }).catch(() => {});

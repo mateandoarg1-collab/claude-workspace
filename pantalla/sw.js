@@ -1,6 +1,6 @@
 // Service worker del reproductor MDP: guarda la página, la lista y los videos dentro de la tele
 // para que sigan pasando aunque se corte el WiFi. Con internet, solo baja lo nuevo.
-const PAGINA = 'pantalla-pagina-v1';
+const PAGINA = 'pantalla-pagina-v2';
 const VIDEOS = 'pantalla-videos';
 
 self.addEventListener('install', e => {
@@ -31,7 +31,7 @@ self.addEventListener('fetch', e => {
       try {
         const r = await fetch(e.request);
         if (r.ok) {
-          await c.put('/api/list', r.clone());
+          await c.put(url.pathname + url.search, r.clone());
           const lista = await r.clone().json();
           const vigentes = new Set(lista.map(x => x.url));
           const v = await caches.open(VIDEOS);
@@ -39,18 +39,18 @@ self.addEventListener('fetch', e => {
         }
         return r;
       } catch (err) {
-        return (await c.match('/api/list')) || new Response('[]', { headers: { 'content-type': 'application/json' } });
+        return (await c.match(url.pathname + url.search)) || new Response('[]', { headers: { 'content-type': 'application/json' } });
       }
     })());
     return;
   }
 
   // Página: con internet la más nueva; sin internet la guardada
-  if (url.origin === location.origin && (url.pathname === '/' || url.pathname === '/index.html')) {
+  if (url.origin === location.origin && (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/palermo')) {
     e.respondWith((async () => {
       const c = await caches.open(PAGINA);
-      try { const r = await fetch(e.request); if (r.ok) await c.put('/', r.clone()); return r; }
-      catch (err) { return (await c.match('/')) || Response.error(); }
+      try { const r = await fetch(e.request); if (r.ok) await c.put(url.pathname, r.clone()); return r; }
+      catch (err) { return (await c.match(url.pathname)) || Response.error(); }
     })());
   }
 });
