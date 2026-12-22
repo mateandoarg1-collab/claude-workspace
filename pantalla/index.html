@@ -76,7 +76,7 @@ function mostrar(x) {
     f.style.display = 'none';
     congelarCuadro(); // tapa el negro del cambio con el último cuadro
     v.src = x.url;
-    v.play().catch(() => avanzar());
+    v.play().catch(e => { errores.push('play: ' + e.name + ' ' + e.message.slice(0, 80)); avanzar(); });
   }
   if (viejo && viejo.url !== x.url) setTimeout(() => URL.revokeObjectURL(viejo.url), 2000);
   encolarProximo();
@@ -92,7 +92,7 @@ function cuandoTermina() {
   avanzar();
 }
 v.onended = cuandoTermina;
-v.onerror = () => avanzar(); // formato que la tele no lee: saltar
+v.onerror = () => { errores.push('video err ' + (v.error && v.error.code) + ' ' + (v.error && v.error.message)); avanzar(); }; // formato que la tele no lee: saltar
 
 let avanzando = false;
 async function avanzar() {
