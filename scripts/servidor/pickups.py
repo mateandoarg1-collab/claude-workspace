@@ -7,15 +7,16 @@ Es un módulo de la app de despacho del DonWeb: app.py lo carga con `pickups.reg
 La caja no le habla directo: pasa por /api/local-pickups (Vercel). Los datos de los clientes viven solo en el servidor.
 
   GET  /pickups?sucursal=palermo|guemes        lista de esa sucursal (pagadas y sin retirar, las lee leer-pendientes.mjs)
-  POST /pickups/<n>/preparado|deshacer|retirado  {quien, sucursal}
+  POST /pickups/<n>/preparado|retirado|deshacer  {quien, sucursal}   (deshacer = vuelve de entregado a listo)
 
-Pasos de un retiro:
-  1. Preparado: está armado en el local, listo para que lo busquen. Empretienda NO tiene ese paso para los retiros (su panel
-     solo ofrece «Colocar como retirada»), así que queda acá y también en la app de despacho (tabla envios), para que el
-     depósito no lo arme de nuevo.
-  2. Retirado: el cliente se lo llevó → Empretienda «Colocar como retirada» (PUT /venta/{n}/marcar-retirada), al instante.
-     Si la sesión de Empretienda está vencida queda en cola y lo pasa el cron de cada minuto (`python pickups.py`), que
-     además avisa por mail a Juampi si algo lleva más de 1 hora sin pasar.
+Pasos de un retiro (Juampi, 23-dic: «cuando los chicos lo tienen listo ellos tildan preparado y le mandan a la gente que está ok»):
+  1. Preparado: está armado en el local. Pasa AL INSTANTE a Empretienda con «Colocar como retirada» (PUT
+     /venta/{n}/marcar-retirada), que es lo único que su panel ofrece para los retiros (no tiene «preparado») y no se deshace.
+     También queda en la app de despacho (tabla envios), para que el depósito no lo arme de nuevo. La caja ofrece avisarle al
+     cliente por WhatsApp. Si la sesión de Empretienda está vencida queda en cola y lo pasa el cron de cada minuto
+     (`python pickups.py`), que además avisa por mail a Juampi si algo lleva más de 1 hora sin pasar.
+  2. Entregado (columna `retirado`): el cliente se lo llevó. Es solo de la caja, se puede deshacer. Hasta entonces el pedido
+     sigue en «Listos», con los datos guardados al prepararlo (en Empretienda ya no figura pendiente).
 
 Solo ventas con el pago APROBADO, que sean retiro en el local y no estén retenidas (retenidas.json).
 """
@@ -29,7 +30,8 @@ if str(APP) not in sys.path:
 PENDIENTES = Path(os.environ.get("DESPACHO_PENDIENTES", "/root/despacho/pendientes.json"))
 AVISAR = Path(__file__).with_name("avisar.py")
 SUCURSALES = {"palermo": "Palermo", "guemes": "Güemes"}
-DIAS_RETIRADOS = 7                       # cuánto se ven los ya retirados en la caja
+DIAS_RETIRADOS = 7                       # cuánto se ven los ya entregados en la caja
+DIAS_LISTOS = 60                         # y los listos que nadie vino a buscar
 
 ahora = lambda: datetime.now().strftime("%Y-%m-%d %H:%M")
 
@@ -80,10 +82,10 @@ def marcar_retirada(numero):
 
 
 def pasar(c, pedido):
-    """Pasa UN retirado a Empretienda. Lo «reclama» antes, así la caja y el cron nunca lo mandan los dos."""
+    """Pasa UN preparado a Empretienda. Lo «reclama» antes, así la caja y el cron nunca lo mandan los dos."""
     import empre_api as E
     hace3 = (datetime.now() - timedelta(minutes=3)).strftime("%Y-%m-%d %H:%M")
-    cur = c.execute("UPDATE pickups SET empre=? WHERE pedido=? AND retirado IS NOT NULL AND (empre='pendiente' OR "
+    cur = c.execute("UPDATE pickups SET empre=? WHERE pedido=? AND preparado IS NOT NULL AND (empre='pendiente' OR "
                     "empre LIKE 'error%' OR (empre LIKE 'enviando %' AND substr(empre, 10) < ?))",
                     (f"enviando {ahora()}", pedido, hace3))
     c.commit()
@@ -108,8 +110,8 @@ def cola(c):
     """Cron de cada minuto: lo que quedó sin pasar (sesión vencida o error, hasta 5 intentos) y el aviso a Juampi."""
     import empre_api as E
     hace3 = (datetime.now() - timedelta(minutes=3)).strftime("%Y-%m-%d %H:%M")
-    q = ("SELECT pedido FROM pickups WHERE retirado IS NOT NULL AND (empre='pendiente' OR (empre LIKE 'error%' AND "
-         "intentos < 5) OR (empre LIKE 'enviando %' AND substr(empre, 10) < ?)) ORDER BY retirado LIMIT 40")
+    q = ("SELECT pedido FROM pickups WHERE preparado IS NOT NULL AND (empre='pendiente' OR (empre LIKE 'error%' AND "
+         "intentos < 5) OR (empre LIKE 'enviando %' AND substr(empre, 10) < ?)) ORDER BY preparado LIMIT 40")
     for (p,) in c.execute(q, (hace3,)).fetchall():
         try:
             print(ahora(), p, pasar(c, p), flush=True)
@@ -117,10 +119,10 @@ def cola(c):
             print(ahora(), "Empretienda sin sesión, quedan en cola:", e, flush=True)
             break
     hace1h = (datetime.now() - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
-    mal = c.execute("SELECT pedido, sucursal, retirado, retirado_quien, empre FROM pickups WHERE retirado IS NOT NULL AND "
-                    "retirado < ? AND empre NOT LIKE 'ok%' AND empre NOT LIKE 'no aplica%'", (hace1h,)).fetchall()
+    mal = c.execute("SELECT pedido, sucursal, preparado, preparado_quien, empre FROM pickups WHERE preparado IS NOT NULL AND "
+                    "preparado < ? AND empre NOT LIKE 'ok%' AND empre NOT LIKE 'no aplica%'", (hace1h,)).fetchall()
     if mal:
-        texto = ("Estos pickups se marcaron Retirado en la caja del local pero NO quedaron «Retirado» en Empretienda:\n\n"
+        texto = ("Estos pickups se marcaron Preparado en la caja del local pero NO quedaron «Retirado» en Empretienda:\n\n"
                  + "\n".join(f"#{p} · {SUCURSALES.get(s, s)} · {r} por {q or '?'} · {e}" for p, s, r, q, e in mal))
         subprocess.run([sys.executable, str(AVISAR), "pickups-" + ",".join(sorted(m[0] for m in mal)),
                         f"⚠️ {len(mal)} pickup(s) que no pasaron a Empretienda", texto], timeout=60)
@@ -145,6 +147,10 @@ def registrar(app, db, es_perso, retenidas):
                 "items": f.get("Items") or [], "metodo": f.get("Método de envío") or "",
                 "perso": bool(es_perso(f.get("Items"), f.get("Observaciones") or "", f.get("Productos") or ""))}
 
+    def freno(n, empre):
+        """Por qué NO hay que entregarlo: retenido, o al prepararlo Empretienda ya no lo tenía pago (cancelado, devuelto)."""
+        return retenidas().get(n) or ("en Empretienda el pago no figura aprobado, avisale a Juampi" if "pago no está" in (empre or "") else "")
+
     @app.get("/pickups")
     def pickups_lista():
         suc = request.args.get("sucursal", "")
@@ -156,32 +162,38 @@ def registrar(app, db, es_perso, retenidas):
             return {"error": f"No pude leer la lista de Empretienda: {e}"}, 503
         filas = [f for f in filas if sucursal_de(f.get("Método de envío")) == suc]
         frenadas = retenidas()
+        dia = lambda n: (datetime.now() - timedelta(days=n)).strftime("%Y-%m-%d")
         with db() as c:
             tabla(c)
-            guardados = {r[0]: r[1:] for r in c.execute(
-                "SELECT pedido, preparado, preparado_quien, retirado FROM pickups WHERE sucursal=?", (suc,))}
+            ya = {r[0] for r in c.execute("SELECT pedido FROM pickups WHERE preparado IS NOT NULL")}
+            filas = [f for f in filas if str(f.get("#")) not in ya]
             ns = [str(f.get("#")) for f in filas]
             armados = {p: (e, q) for p, e, q in c.execute(
                 f"SELECT pedido, enviado, enviado_quien FROM envios WHERE enviado IS NOT NULL AND pedido IN ({','.join('?' * len(ns))})",
                 ns)} if ns else {}
-            desde = (datetime.now() - timedelta(days=DIAS_RETIRADOS)).strftime("%Y-%m-%d")
-            hechos = c.execute("SELECT datos, preparado, preparado_quien, retirado, retirado_quien, empre FROM pickups "
-                               "WHERE sucursal=? AND retirado >= ? ORDER BY retirado DESC LIMIT 100", (suc, desde)).fetchall()
+            hechos = c.execute("SELECT pedido, datos, preparado, preparado_quien, retirado, retirado_quien, empre FROM pickups "
+                               "WHERE sucursal=? AND ((retirado IS NULL AND preparado >= ?) OR retirado >= ?)",
+                               (suc, dia(DIAS_LISTOS), dia(DIAS_RETIRADOS))).fetchall()
         activos = []
         for f in filas:
             x = ficha(f)
-            prep, prep_q, ret = guardados.get(x["n"], (None, None, None))
-            if ret:
-                continue                 # ya retirado: la lista de Empretienda todavía no se refrescó
             arm = armados.get(x["n"])
-            x["preparado"] = {"cuando": prep, "quien": prep_q or ""} if prep else None
+            x["preparado"] = None
             # lo marcó «Preparado» el depósito en la app de despacho (Alejo y los chicos)
-            x["deposito"] = {"cuando": arm[0], "quien": arm[1] or ""} if arm and not (arm[1] or "").startswith("Local ") else None
+            x["deposito"] = {"cuando": arm[0], "quien": arm[1] or ""} if arm else None
             x["frenado"] = frenadas.get(x["n"], "")
             activos.append(x)
         activos.sort(key=lambda x: str(x["fecha"]))   # primero el que hace más que espera
-        retirados = [{**json.loads(d or "{}"), "preparado": {"cuando": p, "quien": pq or ""} if p else None,
-                      "retirado": {"cuando": r, "quien": rq or ""}, "empre": e or ""} for d, p, pq, r, rq, e in hechos]
+        listos, retirados = [], []
+        for n, d, p, pq, r, rq, e in hechos:
+            x = {**json.loads(d or "{}"), "n": n, "preparado": {"cuando": p, "quien": pq or ""}, "empre": e or "",
+                 "frenado": freno(n, e)}
+            if r:
+                retirados.append({**x, "retirado": {"cuando": r, "quien": rq or ""}})
+            else:
+                listos.append(x)
+        activos += sorted(listos, key=lambda x: x["preparado"]["cuando"], reverse=True)
+        retirados = sorted(retirados, key=lambda x: x["retirado"]["cuando"], reverse=True)[:100]
         return {"sucursal": suc, "minutos": minutos, "pickups": activos, "retirados": retirados}
 
     @app.post("/pickups/<n>/<accion>")
@@ -194,15 +206,22 @@ def registrar(app, db, es_perso, retenidas):
             return {"error": "Elegí quién sos"}, 400
         with db() as c:
             tabla(c)
-            previo = c.execute("SELECT preparado, retirado, empre FROM pickups WHERE pedido=?", (n,)).fetchone()
-            if previo and previo[1]:     # doble toque o dos equipos a la vez
-                return {"ok": True, "empre": previo[2] or "", "ya": True} if accion == "retirado" else \
-                       ({"error": "Ya está marcado como retirado"}, 409)
-            if accion == "deshacer":
-                c.execute("UPDATE pickups SET preparado=NULL, preparado_quien=NULL WHERE pedido=? AND sucursal=?", (n, suc))
-                # en la app de despacho solo se saca si lo había puesto el local (no lo que marcó el depósito)
-                c.execute("UPDATE envios SET enviado=NULL, enviado_quien=NULL, empre=NULL WHERE pedido=? AND enviado_quien LIKE 'Local %'", (n,))
+            previo = c.execute("SELECT preparado, retirado, empre FROM pickups WHERE pedido=? AND sucursal=?", (n, suc)).fetchone()
+            motivo = freno(n, previo and previo[2])
+            if accion == "deshacer":     # solo el entregado: lo que ya pasó a Empretienda no tiene vuelta
+                if not previo or not previo[1]:
+                    return {"error": "Ya quedó en Empretienda, no se puede deshacer"}, 409
+                c.execute("UPDATE pickups SET retirado=NULL, retirado_quien=NULL WHERE pedido=?", (n,))
                 return {"ok": True}
+            if motivo:
+                return {"error": f"NO entregar: {motivo}"}, 409
+            if accion == "retirado":
+                if not previo or not previo[0]:
+                    return {"error": "Primero marcalo como preparado"}, 409
+                c.execute("UPDATE pickups SET retirado=?, retirado_quien=? WHERE pedido=? AND retirado IS NULL", (ahora(), quien, n))
+                return {"ok": True}
+            if previo and previo[0]:     # doble toque o dos equipos a la vez
+                return {"ok": True, "empre": previo[2] or "", "ya": True}
             try:
                 filas, _ = pendientes()
             except Exception as e:
@@ -212,22 +231,15 @@ def registrar(app, db, es_perso, retenidas):
                 return {"error": "Ese pedido ya no está pendiente en Empretienda. Actualizá la lista."}, 409
             if sucursal_de(f.get("Método de envío")) != suc:
                 return {"error": "Ese pedido se retira en la otra sucursal"}, 409
-            motivo = retenidas().get(n)
-            if motivo:
-                return {"error": f"NO entregar: {motivo}"}, 409
             x, t = ficha(f), ahora()
             c.execute("INSERT OR IGNORE INTO pickups(pedido, sucursal, datos) VALUES(?,?,?)", (n, suc, json.dumps(x, ensure_ascii=False)))
-            c.execute("UPDATE pickups SET preparado=?, preparado_quien=? WHERE pedido=? AND preparado IS NULL", (t, quien, n))
+            c.execute("UPDATE pickups SET preparado=?, preparado_quien=?, empre='pendiente', intentos=0 WHERE pedido=? AND preparado IS NULL", (t, quien, n))
             # que el depósito lo vea «Preparado» en la app de despacho y no lo arme de nuevo
             c.execute("INSERT OR IGNORE INTO envios(pedido,cliente,direccion,did,link,fecha,quien) VALUES(?,?,?,?,?,?,?)",
                       (n, x["nombre"], f'{x["metodo"]} [Retiro]', None, None, t, quien))
             c.execute("UPDATE envios SET enviado=?, enviado_quien=?, empre='no aplica (retiro en el local)' WHERE pedido=? AND enviado IS NULL",
                       (t, f"Local {SUCURSALES[suc]} · {quien}", n))
-            if accion == "retirado":
-                c.execute("UPDATE pickups SET retirado=?, retirado_quien=?, empre='pendiente', intentos=0 WHERE pedido=? AND retirado IS NULL", (t, quien, n))
             c.commit()
-            if accion == "preparado":
-                return {"ok": True}
             try:
                 pasar(c, n)
             except Exception as e:       # sesión vencida: queda en cola, lo pasa el cron

@@ -3,8 +3,8 @@
 // la lista de Empretienda y el permiso para marcarlos; acá no se guarda nada.
 //   GET  ?sucursal=palermo|guemes                                → { minutos, pickups, retirados }
 //   POST { n, accion: preparado|deshacer|retirado, quien, sucursal } → { ok, empre }
-// «retirado» lo pone como Retirado en Empretienda. Empretienda no tiene «preparado» para los retiros: queda en la caja y
-// en la app de despacho.
+// «preparado» lo pasa a Empretienda («Colocar como retirada», lo único que tiene para los retiros). «retirado» = el cliente se
+// lo llevó: solo en la caja, y «deshacer» lo vuelve a la lista de listos.
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
