@@ -25,7 +25,7 @@ const sheets = () => google.sheets({ version: 'v4', auth: getAuth() });
 
 // Equipo inicial (lista de Juampi, 22-dic-2026). Los PIN se sortean al crear la pestaña y quedan solo en la planilla.
 const INICIAL: [string, string, boolean][] = [
-  ['Wachin', 'Equipo Wachin / Alejo / Ángel', false], ['Alejo', 'Equipo Wachin / Alejo / Ángel', false], ['Ángel', 'Equipo Wachin / Alejo / Ángel', false],
+  ['Wachin', 'Depósito', false], ['Alejo', 'Depósito', false], ['Ángel', 'Depósito', false],
   ['Tote', 'Tote', true],
   ['Valen', 'Local Palermo', false], ['Mati', 'Local Palermo', false], ['Magui', 'Local Palermo', false],
   ['Debora', 'Láser Ecommerce', false], ['Lara', 'Láser Ecommerce', false],
