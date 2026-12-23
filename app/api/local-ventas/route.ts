@@ -1,6 +1,7 @@
 import { google } from 'googleapis';
 import { getAuth } from '@/lib/sheets';
 import { agregarMovimiento } from '@/lib/localEfectivo';
+import { cambiarPago, horasCambio, leerPagos, limpiarPagos, pesosMP, type Parte } from '@/lib/localCambioPago';
 import { getPagosLocal, getSucursalesMP } from '@/lib/mercadopago';
 import { after } from 'next/server';
 import { SUCURSALES, nroTxt, siguienteNroSuc, sucursalDe, type Sucursal } from '@/lib/localSucursal';
@@ -23,14 +24,8 @@ function sinPermiso(req: Request) {
   return Response.json({ error: 'Clave incorrecta' }, { status: 401, headers: CORS });
 }
 const sheets = () => google.sheets({ version: 'v4', auth: getAuth() });
-const filas = async () => (await sheets().spreadsheets.values.get({ spreadsheetId: ID, range: `'${HOJA}'!A2:W`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [];
+const filas = async () => (await sheets().spreadsheets.values.get({ spreadsheetId: ID, range: `'${HOJA}'!A2:X`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [];
 const n = (x: unknown) => Math.round(Number(x) || 0);
-// Partes del pago (col R, JSON): [{medio, pesos, cotiz?, monto?}]. Ventas viejas sin R: una sola parte con el total.
-type Parte = { medio: string; pesos: number; cotiz?: number; monto?: number };
-function leerPagos(f: string[]): Parte[] {
-  try { const p = JSON.parse(f[17] || ''); if (Array.isArray(p) && p.length) return p; } catch {}
-  return [{ medio: f[5], pesos: n(f[10]) }];
-}
 // Lo que entra o sale de la caja de efectivo por cada parte en efectivo (pesos, dólares o euros).
 async function moverEfectivo(pagos: Parte[], tipo: 'Ingreso' | 'Egreso', detalle: string, suc: Sucursal) {
   for (const p of pagos) {
@@ -58,24 +53,27 @@ export async function OPTIONS() { return new Response(null, { headers: CORS }); 
 // el pago más cercano entre 20 min antes y 10 min después de guardar la venta, priorizando el mismo monto. El id del
 // pago queda en la columna Q ("MP 123…"), así cada pago se usa una sola vez. Con dos sucursales, un cobro de una store de
 // MP de Güemes solo se une con ventas de Güemes y uno de Costa Rica solo con Palermo (una store desconocida, con cualquiera).
-const CON_MP = new Set(['Débito', 'Crédito', 'QR MP']);
 const horaVenta = (f: unknown) => Date.parse(String(f).replace(' ', 'T') + ':00-03:00');
 async function unirConMP(v: string[][]) {
   const desde = Date.now() - 2 * 864e5;
-  const mpDe = (f: string[]) => leerPagos(f).filter((p) => CON_MP.has(p.medio)).reduce((s, p) => s + p.pesos, 0);
-  const pend = v.map((f, i) => ({ f, i })).filter(({ f }) => f[0] && mpDe(f) > 0 && f[14] !== 'anulada' && !f[16] && horaVenta(f[1]) >= desde);
+  const mpDe = (f: string[]) => pesosMP(leerPagos(f));
+  // hora de la venta y, si después se cambió el medio de pago, la del cambio (ahí se cobró con Mercado Pago)
+  const horas = (f: string[]) => [horaVenta(f[1]), ...horasCambio(f[23])];
+  const pend = v.map((f, i) => ({ f, i })).filter(({ f }) => f[0] && mpDe(f) > 0 && f[14] !== 'anulada' && !f[16] && Math.max(...horas(f)) >= desde);
   if (!pend.length) return;
   // MP no acepta fechas ISO en Z: devuelve 0
   const [pagos, stores] = await Promise.all([getPagosLocal('NOW-3DAYS', 'NOW'), getSucursalesMP().catch(() => new Map<string, Sucursal>())]);
-  const usados = new Set(v.map((f) => (String(f[16] ?? '').match(/MP (\d+)/)?.[1] ?? '')).filter(Boolean));
+  // también los que quedaron sueltos al cambiar el pago (col X): que no se le asignen a otra venta
+  const usados = new Set(v.flatMap((f) => [...`${f[16] ?? ''} ${f[23] ?? ''}`.matchAll(/MP (\d+)/g)].map((m) => m[1])));
   const libres = pagos.filter((p) => !usados.has(String(p.id)));
   const cambios: { range: string; values: string[][] }[] = [];
   for (const { f, i } of pend.sort((a, b) => horaVenta(a.f[1]) - horaVenta(b.f[1]))) {
-    const t = horaVenta(f[1]), total = mpDe(f);
+    const ts = horas(f), total = mpDe(f);
+    const dist = (p: { fecha: number }) => Math.min(...ts.map((t) => Math.abs(p.fecha - t)));
     const lejos = (p: { monto: number }) => (Math.abs(p.monto - total) > 1 ? 1 : 0);
     const suc = sucursalDe(f[20]);
-    const cand = libres.filter((p) => p.fecha >= t - 20 * 60e3 && p.fecha <= t + 10 * 60e3 && (stores.get(p.store) ?? suc) === suc)
-      .sort((a, b) => lejos(a) - lejos(b) || Math.abs(a.fecha - t) - Math.abs(b.fecha - t));
+    const cand = libres.filter((p) => ts.some((t) => p.fecha >= t - 20 * 60e3 && p.fecha <= t + 10 * 60e3) && (stores.get(p.store) ?? suc) === suc)
+      .sort((a, b) => lejos(a) - lejos(b) || dist(a) - dist(b));
     const p = cand[0]; if (!p) continue;
     libres.splice(libres.indexOf(p), 1);
     // "MP 123 · Visa crédito": la tarjeta con la que pagó, para verla en el historial
@@ -98,7 +96,7 @@ export async function GET(req: Request) {
     const ventas = v.filter((f) => f[0]).map((f) => {
       let items = []; try { items = JSON.parse(f[15] || '[]'); } catch {}
       return { nro: n(f[0]), fecha: f[1], dia: f[2], hora: f[3], cajera: f[4], medio: f[5], sub: n(f[6]), dTransf: n(f[7]), conDesc: n(f[8]),
-        d: Number(f[9]) || 0, total: n(f[10]), unidades: n(f[11]), com: f[13] ?? '', estado: f[14] || 'ok', mp: f[16] ?? '', pagos: leerPagos(f), items,
+        d: Number(f[9]) || 0, total: n(f[10]), unidades: n(f[11]), com: f[13] ?? '', estado: f[14] || 'ok', mp: f[16] ?? '', cambio: f[23] ?? '', pagos: leerPagos(f), items,
         sucursal: sucursalDe(f[20]), nroTxt: nroTxt(f[0], f[20], f[22]), factura: (() => { try { return f[19] ? JSON.parse(f[19]) : null; } catch { return null; } })() };
     }).reverse();
     return Response.json({ ventas, mpError }, { headers: { ...CORS, 'cache-control': 'no-store' } });
@@ -123,7 +121,7 @@ export async function POST(req: Request) {
       return Response.json({ ok: true }, { headers: CORS });
     }
     // Editar un pedido ya cobrado: se cambian productos, quién cobró y comentario. El total y los pagos quedan como se
-    // cobraron (la plata ya entró); si el nuevo detalle suma distinto, queda anotado en el comentario.
+    // cobraron (la plata ya entró), salvo que venga `pago`: el cliente cambió cómo paga (lib/localCambioPago).
     if (b.editar) {
       const i = v.findIndex((f) => n(f[0]) === n(b.editar));
       if (i < 0) return Response.json({ error: 'No existe ese pedido' }, { status: 404, headers: CORS });
@@ -132,13 +130,25 @@ export async function POST(req: Request) {
       if (!its.length) return Response.json({ error: 'Venta sin productos' }, { status: 400, headers: CORS });
       const fila = v[i];
       const cajera = txt(b.cajera || fila[4], 40), com = txt(b.com ?? fila[13], 300);
+      const c = b.pago ? cambiarPago(fila, b.pago, cajera, Date.now()) : null;
+      if (c && 'error' in c) return Response.json({ error: c.error }, { status: 409, headers: CORS });
       await sheets().spreadsheets.values.batchUpdate({ spreadsheetId: ID, requestBody: { valueInputOption: 'RAW', data: [
         { range: `'${HOJA}'!E${i + 2}`, values: [[cajera]] },
         { range: `'${HOJA}'!L${i + 2}:N${i + 2}`, values: [[its.reduce((s: number, x: { cant: number }) => s + x.cant, 0),
           its.map((x: { cant: number; nombre: string }) => `${x.cant}x ${x.nombre}`).join(' | '), com]] },
         { range: `'${HOJA}'!P${i + 2}`, values: [[JSON.stringify(its)]] },
+        ...(c ? [{ range: `'${HOJA}'!F${i + 2}:K${i + 2}`, values: [c.celdas.FaK] }, { range: `'${HOJA}'!Q${i + 2}:R${i + 2}`, values: [[c.celdas.Q, c.celdas.R]] },
+          { range: `'${HOJA}'!X${i + 2}`, values: [[c.celdas.X]] }] : []),
       ] } });
-      return Response.json({ ok: true }, { headers: CORS });
+      if (!c) return Response.json({ ok: true }, { headers: CORS });
+      // La plata en billetes: sale lo que se había anotado y entra lo nuevo, en la caja de su sucursal, con fecha de hoy
+      let efectivo = c.sale.length || c.entra.length ? 'ok' : null;
+      try {
+        const det = `Cambio de pago pedido N° ${nroTxt(fila[0], fila[20], fila[22])} · ${cajera}`, suc = sucursalDe(fila[20]);
+        await moverEfectivo(c.sale, 'Egreso', det, suc);
+        await moverEfectivo(c.entra, 'Ingreso', det, suc);
+      } catch (e) { efectivo = e instanceof Error ? e.message : String(e); }
+      return Response.json({ ok: true, pago: { medio: c.medio, pagos: c.pagos, total: c.total, mp: c.mp, cambio: c.cambio }, efectivo }, { headers: CORS });
     }
     const items = (Array.isArray(b.items) ? b.items : []).slice(0, 100).map((i: Record<string, unknown>) => ({
       nombre: txt(i.nombre, 160), cant: n(i.cant) || 1, precio: n(i.precio), local: !!i.local, n: txt(i.n, 160), v: txt(i.v, 200) }));
@@ -154,8 +164,7 @@ export async function POST(req: Request) {
     const nro = Math.max(0, ...v.map((f) => n(f[0]))) + 1; // uno solo para las dos sucursales: nunca se repite
     const suc = sucursalDe(b.sucursal);
     const nroSuc = siguienteNroSuc(v, suc); // N° que se muestra (M1, M2… / P905…), propio de cada sucursal
-    const pagos: Parte[] = (Array.isArray(b.pagos) && b.pagos.length ? b.pagos : [{ medio: b.medio, pesos: b.total }]).slice(0, 4).map((p: Record<string, unknown>) => ({
-      medio: txt(p.medio, 20), pesos: n(p.pesos), ...(p.cotiz ? { cotiz: Number(p.cotiz) || 0, monto: Math.round((Number(p.monto) || 0) * 100) / 100 } : {}) }));
+    const pagos = limpiarPagos(Array.isArray(b.pagos) && b.pagos.length ? b.pagos : [{ medio: b.medio, pesos: b.total }]);
     // Hora de la venta: la de ahora, o la real si es una venta hecha sin internet (hasta 10 días atrás, nunca a futuro).
     const t0 = Number(b.cuando), real = t0 > Date.now() - 10 * 864e5 && t0 <= Date.now() + 5 * 60e3 ? t0 : Date.now();
     const ahora = new Date(real - 3 * 3600e3);
