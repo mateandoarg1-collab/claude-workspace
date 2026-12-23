@@ -10,6 +10,7 @@ import { getAuth } from './sheets';
 //  - Se toman de a semanas enteras (7, 14, 21…) o todo el saldo junto.
 //  - Meses bloqueados de Mateando: mayo y junio (Hot Sale, Día del Padre), septiembre (preparación Q4),
 //    octubre (Cyber Monday, Día de la Madre), noviembre y diciembre.
+//    También las 2 semanas antes de cada tramo: 17 al 30 de abril y 18 al 31 de agosto.
 //  - Dos personas del mismo equipo no pueden estar de vacaciones a la vez (cuenta lo pendiente y lo aprobado).
 //  - Quien tiene "Libre" = SI (Tote) no tiene meses bloqueados ni choca con nadie.
 // Los datos viven en dos pestañas de la planilla de Empretienda: "Vacaciones Equipo" y "Vacaciones Pedidos".
@@ -74,6 +75,8 @@ export const BLOQUEADOS: Record<number, string> = {
   5: 'mayo está bloqueado (Hot Sale)', 6: 'junio está bloqueado (Día del Padre)', 9: 'septiembre está bloqueado (preparación Q4)',
   10: 'octubre está bloqueado (Cyber Monday y Día de la Madre)', 11: 'noviembre está bloqueado (fecha clave)', 12: 'diciembre está bloqueado (fiestas)',
 };
+export const ANTES = 14; // días bloqueados antes de cada tramo de meses bloqueados
+const MES = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 // Feriados nacionales 2027 (para "si el lunes es feriado, arranca el día hábil siguiente"). Agregar los de 2028 cuando salgan.
 export const FERIADOS = new Set([
   '2027-01-01', '2027-02-08', '2027-02-09', '2027-03-24', '2027-03-26', '2027-04-02', '2027-05-01', '2027-05-25', '2027-06-21',
@@ -137,6 +140,9 @@ export function motivoDeRechazo(p: Persona, desde: string, dias: number, pedidos
   if (!p.libre) for (let d = desde; d <= hasta; d = mas(d, 1)) {
     const b = BLOQUEADOS[Number(d.slice(5, 7))];
     if (b) return b[0].toUpperCase() + b.slice(1);
+    // Las 2 semanas antes de cada tramo bloqueado tampoco (Juampi, 22-dic-2026): 17 al 30 de abril y 18 al 31 de agosto.
+    const m = Number(mas(d, ANTES).slice(5, 7));
+    if (BLOQUEADOS[m]) return `Las 2 semanas antes de ${MES[m]} también están bloqueadas`;
   }
   for (const x of pedidos) {
     if (!ACTIVOS.includes(x.estado) || x.desde > hasta || x.hasta < desde) continue;
