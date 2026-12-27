@@ -38,7 +38,8 @@ export default function PuntoEquilibrio() {
   const [guardado, setGuardado] = useState<Record<Suc, boolean>>({ guemes: true, palermo: true });
   const [sucio, setSucio] = useState(false);
   const [guardando, setGuardando] = useState(false);
-  const [diasAbiertos, setDiasAbiertos] = useState(26);
+  const [diasPorLocal, setDiasPorLocal] = useState<Record<Suc, number>>({ guemes: 30, palermo: 26 }); // Güemes abre también los domingos
+  const diasAbiertos = diasPorLocal[suc];
   const [mix, setMix] = useState<{ tarjeta: number; transf: number } | null>(null); // null = el mix real del período
 
   useEffect(() => {
@@ -157,7 +158,7 @@ export default function PuntoEquilibrio() {
               ) : <p className="text-sm text-amber-400 mt-2">Cargá los costos fijos de {NOMBRE[suc]} abajo para ver el punto de equilibrio.</p>}
               <p className="text-xs text-slate-500 mt-3">
                 Fijos {$(totalFijos)} ÷ margen {pct(margen)} · ticket medio {$(ticket)} ·{' '}
-                <label>días abiertos por mes <input className={`${campo} w-14 text-center py-0.5`} inputMode="numeric" value={diasAbiertos || ''} onChange={(e) => setDiasAbiertos(Math.min(31, soloNum(e.target.value)))} /></label>
+                <label>días abiertos por mes <input className={`${campo} w-14 text-center py-0.5`} inputMode="numeric" value={diasAbiertos || ''} onChange={(e) => setDiasPorLocal({ ...diasPorLocal, [suc]: Math.min(31, soloNum(e.target.value)) })} /></label>
               </p>
             </section>
 
