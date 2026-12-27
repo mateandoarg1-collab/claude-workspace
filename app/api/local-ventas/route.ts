@@ -2,6 +2,7 @@ import { google } from 'googleapis';
 import { getAuth } from '@/lib/sheets';
 import { agregarMovimiento } from '@/lib/localEfectivo';
 import { cambiarPago, horasCambio, leerPagos, limpiarPagos, pesosMP, type Parte } from '@/lib/localCambioPago';
+import { leerCambio, limpiarDevueltos } from '@/lib/localCambioProducto';
 import { getPagosLocal, getSucursalesMP } from '@/lib/mercadopago';
 import { after } from 'next/server';
 import { SUCURSALES, nroTxt, siguienteNroSuc, sucursalDe, type Sucursal } from '@/lib/localSucursal';
@@ -24,7 +25,7 @@ function sinPermiso(req: Request) {
   return Response.json({ error: 'Clave incorrecta' }, { status: 401, headers: CORS });
 }
 const sheets = () => google.sheets({ version: 'v4', auth: getAuth() });
-const filas = async () => (await sheets().spreadsheets.values.get({ spreadsheetId: ID, range: `'${HOJA}'!A2:X`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [];
+const filas = async () => (await sheets().spreadsheets.values.get({ spreadsheetId: ID, range: `'${HOJA}'!A2:Y`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [];
 const n = (x: unknown) => Math.round(Number(x) || 0);
 // Lo que entra o sale de la caja de efectivo por cada parte en efectivo (pesos, dólares o euros).
 async function moverEfectivo(pagos: Parte[], tipo: 'Ingreso' | 'Egreso', detalle: string, suc: Sucursal) {
@@ -44,7 +45,8 @@ function avisoVenta(f: unknown[], todas: unknown[][], anulada = false) {
   const hoy = todas.filter((x) => x[0] && x[2] === f[2] && sucursalDe(x[20]) === suc && x[14] !== 'anulada' && !(anulada && n(x[0]) === n(f[0])));
   const dia = `Hoy en ${nom}: ${plata(hoy.reduce((s, x) => s + n(x[10]), 0))} · ${hoy.length} venta${hoy.length === 1 ? '' : 's'}`;
   if (anulada) return `❌ Anulada ${nro} · ${nom} · ${plata(f[10])}\n${dia}`;
-  return `💰 ${nro} · ${nom} · ${plata(f[10])}\n${f[5]} · ${f[4]}\n${String(f[12] ?? '').split(' | ').join('\n')}\n${dia}`;
+  const dev = leerCambio(f).dev; // cambio de producto
+  return `${dev.length ? '🔁 Cambio' : '💰'} ${nro} · ${nom} · ${plata(f[10])}\n${f[5]} · ${f[4]}\n${dev.map((d) => `Devuelve ${d.cant}x ${d.nombre}\n`).join('')}${String(f[12] ?? '').split(' | ').join('\n')}\n${dia}`;
 }
 
 export async function OPTIONS() { return new Response(null, { headers: CORS }); }
@@ -96,7 +98,7 @@ export async function GET(req: Request) {
     const ventas = v.filter((f) => f[0]).map((f) => {
       let items = []; try { items = JSON.parse(f[15] || '[]'); } catch {}
       return { nro: n(f[0]), fecha: f[1], dia: f[2], hora: f[3], cajera: f[4], medio: f[5], sub: n(f[6]), dTransf: n(f[7]), conDesc: n(f[8]),
-        d: Number(f[9]) || 0, total: n(f[10]), unidades: n(f[11]), com: f[13] ?? '', estado: f[14] || 'ok', mp: f[16] ?? '', cambio: f[23] ?? '', pagos: leerPagos(f), items,
+        d: Number(f[9]) || 0, total: n(f[10]), unidades: n(f[11]), com: f[13] ?? '', estado: f[14] || 'ok', mp: f[16] ?? '', cambio: f[23] ?? '', ...leerCambio(f), pagos: leerPagos(f), items,
         sucursal: sucursalDe(f[20]), nroTxt: nroTxt(f[0], f[20], f[22]), factura: (() => { try { return f[19] ? JSON.parse(f[19]) : null; } catch { return null; } })() };
     }).reverse();
     return Response.json({ ventas, mpError }, { headers: { ...CORS, 'cache-control': 'no-store' } });
@@ -129,6 +131,8 @@ export async function POST(req: Request) {
         nombre: txt(x.nombre, 160), cant: n(x.cant) || 1, precio: n(x.precio), local: !!x.local, n: txt(x.n, 160), v: txt(x.v, 200) }));
       if (!its.length) return Response.json({ error: 'Venta sin productos' }, { status: 400, headers: CORS });
       const fila = v[i];
+      // Un cambio de producto se corrige anulándolo y cargándolo de nuevo: editarlo perdería la cuenta de lo que devolvió
+      if (leerCambio(fila).dev.length) return Response.json({ error: 'Es un cambio: para corregirlo, anulalo y cargalo de nuevo en Cambios' }, { status: 409, headers: CORS });
       const cajera = txt(b.cajera || fila[4], 40), com = txt(b.com ?? fila[13], 300);
       const c = b.pago ? cambiarPago(fila, b.pago, cajera, Date.now()) : null;
       if (c && 'error' in c) return Response.json({ error: c.error }, { status: 409, headers: CORS });
@@ -161,6 +165,7 @@ export async function POST(req: Request) {
       const ya = v.find((f) => String(f[21] ?? '') === offlineId);
       if (ya) return Response.json({ ok: true, repetida: true, nro: n(ya[0]), nroTxt: nroTxt(ya[0], ya[20], ya[22]), sucursal: sucursalDe(ya[20]), dia: ya[2], hora: ya[3] }, { headers: CORS });
     }
+    const dev = limpiarDevueltos(b.dev); // cambio de producto: lo que devuelve (lib/localCambioProducto)
     const nro = Math.max(0, ...v.map((f) => n(f[0]))) + 1; // uno solo para las dos sucursales: nunca se repite
     const suc = sucursalDe(b.sucursal);
     const nroSuc = siguienteNroSuc(v, suc); // N° que se muestra (M1, M2… / P905…), propio de cada sucursal
@@ -173,8 +178,8 @@ export async function POST(req: Request) {
     const fila = [nro, ahora.toISOString().slice(0, 16).replace('T', ' '), dia, hora, txt(b.cajera, 40), txt(b.medio, 30), n(b.sub), n(b.dTransf),
       n(b.conDesc), Number(b.d) || 0, n(b.total), items.reduce((s: number, i: { cant: number }) => s + i.cant, 0),
       items.map((i: { cant: number; nombre: string }) => `${i.cant}x ${i.nombre}`).join(' | '), txt(b.com, 300), 'ok', JSON.stringify(items), '', JSON.stringify(pagos),
-      '', '', suc, offlineId, nroSuc]; // S mail y T factura vacíos; U sucursal (una caja vieja que no la manda = Palermo); V id sin internet; W N° de la sucursal
-    await conLugar(sheets(), ID, HOJA, v.length + 2, () => sheets().spreadsheets.values.update({ spreadsheetId: ID, range: `'${HOJA}'!A${v.length + 2}:W${v.length + 2}`, valueInputOption: 'RAW', requestBody: { values: [fila] } }));
+      '', '', suc, offlineId, nroSuc, '', dev.length ? JSON.stringify({ devuelve: dev, aFavor: Math.max(0, n(b.aFavor)) }) : '']; // S mail y T factura vacíos; U sucursal (una caja vieja que no la manda = Palermo); V id sin internet; W N° de la sucursal; X cambio de pago; Y cambio de producto
+    await conLugar(sheets(), ID, HOJA, v.length + 2, () => sheets().spreadsheets.values.update({ spreadsheetId: ID, range: `'${HOJA}'!A${v.length + 2}:Y${v.length + 2}`, valueInputOption: 'RAW', requestBody: { values: [fila] } }));
     // Venta en efectivo: entra la plata en la planilla de efectivo de su sucursal, sin cargarla dos veces.
     let efectivo = null;
     if (pagos.some((p) => ['Efectivo', 'USD', 'EUR'].includes(p.medio))) {

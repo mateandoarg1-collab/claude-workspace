@@ -1,6 +1,7 @@
 import { google } from 'googleapis';
 import nodemailer from 'nodemailer';
 import { getAuth } from '@/lib/sheets';
+import { leerCambio } from '@/lib/localCambioProducto';
 import { SUCURSALES, nroTxt, sucursalDe } from '@/lib/localSucursal';
 
 export const dynamic = 'force-dynamic';
@@ -33,10 +34,11 @@ function ticket(f: unknown[]) {
   let items: Item[] = []; try { items = JSON.parse(String(f[15] || '[]')); } catch {}
   let pagos: Pago[] = []; try { pagos = JSON.parse(String(f[17] || '[]')); } catch {}
   const fila = (a: string, b: string, estilo = '') => `<tr><td style="padding:3px 0;${estilo}">${a}</td><td style="padding:3px 0;text-align:right;white-space:nowrap;${estilo}">${b}</td></tr>`;
+  const { dev } = leerCambio(f); // cambio de producto: lo que devolvió, y el subtotal es la diferencia
   const extra = Number(sub) - Number(dTransf || 0) - Number(total);
   const pagoTxt = pagos.length > 1 || MONEDA[pagos[0]?.medio]
     ? pagos.map((p) => fila(e(p.medio) + (MONEDA[p.medio] ? ` ${MONEDA[p.medio]} ${p.monto} (a $${p.cotiz})` : ''), plata(p.pesos))).join('')
-    : fila('Medio de pago', e(medio));
+    : dev.length && !Number(total) ? '' : fila('Medio de pago', e(medio));
   return `<!doctype html><html><body style="margin:0;background:#f3f1ec;font-family:Arial,Helvetica,sans-serif;color:#111">
   <div style="max-width:420px;margin:0 auto;padding:24px 12px">
   <div style="background:#fff;border-radius:14px;padding:24px 22px">
@@ -47,10 +49,11 @@ function ticket(f: unknown[]) {
     <hr style="border:0;border-top:1px dashed #bbb;margin:12px 0">
     <table width="100%" style="font-size:14px;border-collapse:collapse">
       ${items.map((i) => fila(`${i.cant} × ${e(i.nombre.replace(/ \[LOCAL\]/, ''))}`, plata(i.precio * i.cant))).join('')}
+      ${dev.map((x) => fila(`Devuelve ${x.cant} × ${e(x.nombre.replace(/ \[.*?\]/g, ''))}`, '−' + plata(x.precio * x.cant))).join('')}
     </table>
     <hr style="border:0;border-top:1px dashed #bbb;margin:12px 0">
     <table width="100%" style="font-size:14px;border-collapse:collapse">
-      ${fila('Subtotal', plata(Number(sub) || Number(total)))}
+      ${fila(dev.length ? 'Diferencia' : 'Subtotal', plata(Number(sub) || Number(total)))}
       ${Number(dTransf) ? fila(`Desc. ${e(pct)}% ${e(String(medio).toLowerCase())}`, '−' + plata(Number(dTransf))) : ''}
       ${Number(d) && extra > 0 ? fila(`Desc. extra ${e(d)}%`, '−' + plata(extra)) : ''}
       ${fila('<b>TOTAL</b>', `<b>${plata(Number(total))}</b>`, 'font-size:18px;padding-top:6px')}
@@ -79,7 +82,7 @@ export async function POST(req: Request) {
     if (!user || !pass) return json({ error: 'Falta configurar el mail de envío' }, 500);
     const desde = process.env.GMAIL_FROM || user; // info@mateando.com: tiene que estar como "Enviar como" en esa cuenta de Gmail
     const s = google.sheets({ version: 'v4', auth: getAuth() });
-    const filas = (await s.spreadsheets.values.get({ spreadsheetId: ID, range: `'${HOJA}'!A2:W`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [];
+    const filas = (await s.spreadsheets.values.get({ spreadsheetId: ID, range: `'${HOJA}'!A2:Y`, valueRenderOption: 'UNFORMATTED_VALUE' })).data.values ?? [];
     const i = filas.findIndex((f) => Number(f[0]) === nro);
     if (i < 0) return json({ error: `No existe el pedido N° ${nro}` }, 404);
     const f = filas[i];

@@ -74,7 +74,7 @@ export async function GET(req: Request) {
     const ya = guardada(x.f);
     if (ya) return json({ factura: ya });
     const mpPesos = pesosMP(x.f);
-    if (!mpPesos) return json({ factura: null, puedeFacturar: x.f[14] !== 'anulada' });
+    if (!mpPesos) return json({ factura: null, puedeFacturar: x.f[14] !== 'anulada' && Number(x.f[10]) > 0 });
     const r = await facturaMP(x, mpPesos);
     return json(r.fa ? { factura: r.fa } : { factura: null, pendiente: r.pendiente });
   } catch (e) {
@@ -91,6 +91,8 @@ export async function POST(req: Request) {
     const x = nro > 0 ? await fila(nro) : null;
     if (!x) return json({ error: 'No existe ese pedido' }, 404);
     if (x.f[14] === 'anulada') return json({ error: 'El pedido está anulado' }, 400);
+    // un cambio mano a mano (o un 100% de descuento) no cobró nada: sin esto la factura salía por el precio de lista
+    if (!(Number(x.f[10]) > 0)) return json({ error: 'Este pedido no cobró nada: no hay qué facturar' }, 400);
     let ya = guardada(x.f);
     const mpPesos = pesosMP(x.f);
     // Ya tiene la factura definitiva (a CUIT, o la de MP y no se pidió cambiarla)
@@ -111,7 +113,7 @@ export async function POST(req: Request) {
     try { items = JSON.parse(String(x.f[15] || '[]')); } catch {}
     if (!items.length) return json({ error: 'La venta no tiene productos' }, 400);
     // Descuento (efectivo/transferencia y extra) como bonificación por línea: así el total de la factura = lo cobrado.
-    const sub = items.reduce((s, i) => s + i.precio * i.cant, 0), total = Number(x.f[10]) || sub;
+    const sub = items.reduce((s, i) => s + i.precio * i.cant, 0), total = Number(x.f[10]);
     const desc = sub > 0 && total < sub ? Math.round((1 - total / sub) * 1e6) / 1e4 : 0;
     const fa = await emitirFactura({
       clave: `mateando-local-${nro}-${documento}-pv${PUNTO_VENTA_LOCAL}`, documento, puntoVenta: PUNTO_VENTA_LOCAL,

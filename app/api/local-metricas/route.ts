@@ -27,7 +27,7 @@ export async function GET(req: Request) {
     const s = google.sheets({ version: 'v4', auth: getAuth() });
     const [v, rent, fijos, tienda] = await Promise.all([
       ventas(),
-      s.spreadsheets.values.get({ spreadsheetId: EFECTIVO, range: "'Rentabilidad Local'!A2:O", valueRenderOption: 'UNFORMATTED_VALUE' }).catch(() => null),
+      s.spreadsheets.values.get({ spreadsheetId: EFECTIVO, range: "'Rentabilidad Local'!A2:P", valueRenderOption: 'UNFORMATTED_VALUE' }).catch(() => null),
       s.spreadsheets.values.get({ spreadsheetId: MAYORISTA, range: "'costos_adicionales'!A2:G", valueRenderOption: 'UNFORMATTED_VALUE' }).catch(() => null),
       s.spreadsheets.values.get({ spreadsheetId: MAYORISTA, range: "'rentabilidad_tienda'!A1:AA", valueRenderOption: 'UNFORMATTED_VALUE' }).catch(() => null),
     ]);
@@ -37,7 +37,8 @@ export async function GET(req: Request) {
       impuestos: (Number(f[7]) || 0) + (Number(f[8]) || 0) + (Number(f[9]) || 0), // IVA incluido (versión anterior de la caja)
       financiera: Number(f[10]) || 0, ganancia: Number(f[11]) || 0,
       sinCosto: f[12] ? String(f[12]).split(' | ') : [], actualizado: f[13] ?? '',
-      sucursal: String(f[14] ?? '').trim().toLowerCase() === 'guemes' ? 'guemes' : 'palermo' })); // col O (dic-2026): vacía = Palermo
+      sucursal: String(f[14] ?? '').trim().toLowerCase() === 'guemes' ? 'guemes' : 'palermo',
+      devuelto: Number(f[15]) || 0 })); // col P: costo de lo que volvió en un cambio (ya descontado de cmv) · col O (dic-2026): vacía = Palermo
     // Ventas del local ANTES de la caja (Empretienda, "a acordar"): su rentabilidad la calcula scripts/tienda-rentabilidad.mjs
     // (pestaña rentabilidad_tienda, canal local) con el medio de pago cruzado con MP/recaudadora/efectivo. Se pasan al
     // mismo formato que las de la caja para que Métricas muestre todo noviembre junto (Juampi, 22-nov-2026).

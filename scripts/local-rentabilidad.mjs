@@ -96,7 +96,7 @@ async function comisionMP(id) {
 
 // Si la lectura falla (p. ej. cupo de Sheets agotado) el script se corta acá y NO borra la pestaña.
 // 20-dic-2026: una lectura fallida devolvió [] y la pestaña quedó vacía ("0 ventas").
-const crudas = await get(EFECTIVO, "'Ventas Caja'!A2:U");
+const crudas = await get(EFECTIVO, "'Ventas Caja'!A2:Y");
 if (crudas.length < 100) throw new Error(`«Ventas Caja» devolvió solo ${crudas.length} filas: no toco «${TAB}»`);
 const filas = crudas.filter((f) => f[0] && f[14] !== 'anulada');
 const ventas = [];
@@ -106,7 +106,11 @@ for (const f of filas) {
   if (!pagos.length) pagos = [{ medio: f[5], pesos: Number(f[10]) || 0 }];
   const productos = [];
   for (const it of items) { const { n, v } = await reconstruir(it); productos.push({ n, v, q: it.cant, local: !!it.local, nombre: it.nombre }); }
-  ventas.push({ nro: Number(f[0]), fecha: f[1], dia: f[2], total: Number(f[10]) || 0, pagos, mp: String(f[16] ?? '').match(/MP (\d+)/)?.[1], productos,
+  // Cambio de producto (col Y, 27-dic-2026): lo que vuelve a la venta devuelve su costo; lo fallado se pierde
+  let devuelve = []; try { devuelve = JSON.parse(f[24] || '{}').devuelve ?? []; } catch {}
+  const vuelven = [];
+  for (const it of devuelve) if (it.vuelve !== false) { const { n, v } = await reconstruir(it); vuelven.push({ n, v, q: it.cant }); }
+  ventas.push({ vuelven, nro: Number(f[0]), fecha: f[1], dia: f[2], total: Number(f[10]) || 0, pagos, mp: String(f[16] ?? '').match(/MP (\d+)/)?.[1], productos,
     sucursal: String(f[20] ?? '').trim().toLowerCase() === 'guemes' ? 'guemes' : 'palermo' }); // col U (dic-2026): vacía = Palermo
 }
 
@@ -117,6 +121,8 @@ writeFileSync(archivo, JSON.stringify(costos));
 let cmv = [];
 try {
   const entrada = ventas.map((v) => ({ id: v.nro, fecha: String(v.fecha).slice(0, 10), local: true, productos: v.productos.map((p) => ({ n: p.n, v: p.v, q: p.q })) }));
+  // los productos devueltos van como pedidos aparte, con el N° en negativo (de ésos solo se usa el costo, no la bolsa)
+  entrada.push(...ventas.filter((v) => v.vuelven.length).map((v) => ({ id: -v.nro, fecha: String(v.fecha).slice(0, 10), local: true, productos: v.vuelven })));
   cmv = JSON.parse(execFileSync('python3', [new URL('./cmv/cmv_orden.py', import.meta.url).pathname, archivo], { input: JSON.stringify(entrada), encoding: 'utf8', maxBuffer: 64 << 20 }));
 } finally { rmSync(archivo, { force: true }); }
 const cmvPor = new Map(cmv.map((c) => [Number(c.id), c]));
@@ -138,14 +144,15 @@ const salida = ventas.map((v) => {
   const fact = tarjeta(v), transf = v.pagos.filter((p) => p.medio === 'Transferencia').reduce((s, p) => s + p.pesos, 0);
   const comision = fact ? (comisiones.get(v.nro) ?? fact * tasaProm) : 0;
   const iva = fact - fact / IVA, iibb = (fact / IVA) * IIBB, debcred = fact * DEB_CRED, financiera = transf * FINANCIERA;
-  const ganancia = v.total - c.cmv - bolsa - comision - iva - iibb - debcred - financiera;
-  const sinCosto = [...new Set([...(c.sin_costo_n ?? []), ...(c.sin_regla ?? [])])].join(' | ');
-  return [v.nro, v.fecha, v.dia, v.total, r2(c.cmv), r2(bolsa), r2(comision), r2(iva), r2(iibb), r2(debcred), r2(financiera), r2(ganancia), sinCosto, ahora, v.sucursal];
+  const dev = v.vuelven.length ? cmvPor.get(-v.nro) : null, devuelto = dev?.cmv ?? 0, costo = c.cmv - devuelto;
+  const ganancia = v.total - costo - bolsa - comision - iva - iibb - debcred - financiera;
+  const sinCosto = [...new Set([...(c.sin_costo_n ?? []), ...(c.sin_regla ?? []), ...(dev?.sin_costo_n ?? []), ...(dev?.sin_regla ?? [])])].join(' | ');
+  return [v.nro, v.fecha, v.dia, v.total, r2(costo), r2(bolsa), r2(comision), r2(iva), r2(iibb), r2(debcred), r2(financiera), r2(ganancia), sinCosto, ahora, v.sucursal, r2(devuelto)];
 });
 const meta = await sheets.spreadsheets.get({ spreadsheetId: EFECTIVO, fields: 'sheets.properties.title' });
 if (!meta.data.sheets.some((s) => s.properties.title === TAB))
   await sheets.spreadsheets.batchUpdate({ spreadsheetId: EFECTIVO, requestBody: { requests: [{ addSheet: { properties: { title: TAB, gridProperties: { frozenRowCount: 1 } } } }] } });
 await sheets.spreadsheets.values.clear({ spreadsheetId: EFECTIVO, range: `'${TAB}'!A:Z` });
 await sheets.spreadsheets.values.update({ spreadsheetId: EFECTIVO, range: `'${TAB}'!A1`, valueInputOption: 'RAW', requestBody: { values: [
-  ['pedido', 'fecha_hora', 'dia', 'venta', 'cmv', 'bolsa_empaque', 'comision_mp', 'iva', 'iibb', 'deb_cred', 'financiera', 'ganancia', 'sin_costo', 'actualizado', 'sucursal'], ...salida] } });
+  ['pedido', 'fecha_hora', 'dia', 'venta', 'cmv', 'bolsa_empaque', 'comision_mp', 'iva', 'iibb', 'deb_cred', 'financiera', 'ganancia', 'sin_costo', 'actualizado', 'sucursal', 'costo_devuelto'], ...salida] } });
 console.log(`Rentabilidad local: ${salida.length} ventas, ganancia $${Math.round(salida.reduce((s, f) => s + f[11], 0)).toLocaleString('es-AR')}, sin costo: ${salida.filter((f) => f[12]).length}`);

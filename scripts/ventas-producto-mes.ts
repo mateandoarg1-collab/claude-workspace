@@ -97,7 +97,7 @@ const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCa
     leer(EMP, "'rentabilidad_meli'!A2:U"),
     leer(EMP, "'App Pedidos'!A2:T"),
     ventasShopify(DESDE),
-    leer(CAJA, "'Ventas Caja'!A2:U"),
+    leer(CAJA, "'Ventas Caja'!A2:Y"),
   ]);
 
   for (const f of emp) {
@@ -123,6 +123,8 @@ const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCa
     const canal = String(f[20] ?? '').trim().toLowerCase() === 'guemes' ? 'Local MDP' : 'Local Palermo';
     let items: { nombre: string; cant: number }[] = [];
     try { items = JSON.parse(String(f[15] || '[]')); } catch { continue; }
+    // cambio de producto (col Y): lo que vuelve a la venta resta unidades (lo fallado no: salió igual del stock)
+    try { items = [...items, ...(JSON.parse(String(f[24] || '{}')).devuelve ?? []).filter((d: { vuelve?: boolean }) => d.vuelve !== false).map((d: { nombre: string; cant: number }) => ({ nombre: d.nombre, cant: -(Number(d.cant) || 0) }))]; } catch {}
     for (const it of items) {
       const cant = Number(it.cant) || 0;
       // sin las marcas de la caja: " [LOCAL]" (producto propio del local) y " [PRECIO ESPECIAL, lista $…]"
