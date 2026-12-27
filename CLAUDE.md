@@ -25,7 +25,7 @@ Este proyecto lo modifican los dos, cada uno con su Claude. Un `git push` a `mai
   también el panel, los costos y las métricas: si hay que cambiarlos, buscar antes quién más los usa.
 - **`scripts/`** corre solo en el servidor (DonWeb), que toma `main` cada hora: tilda comprobantes, calcula rentabilidad y marca pedidos.
   Mauro: no cambiarlo sin avisarle a Juampi.
-- **Planillas:** no mover ni borrar columnas. El código las lee por posición (por ejemplo, «Ventas Caja» usa de la A a la X); lo nuevo va al final.
+- **Planillas:** no mover ni borrar columnas. El código las lee por posición (por ejemplo, «Ventas Caja» usa de la A a la Y); lo nuevo va al final.
 - **No probar con ventas, facturas ni pedidos reales.** Las facturas y notas de crédito las emite siempre una persona.
 - **Repositorio público:** nunca claves ni datos de clientes. Las claves están cargadas en Vercel y no hacen falta en la compu.
 - **Si algo sale mal:** `git revert HEAD` y `git push`.
