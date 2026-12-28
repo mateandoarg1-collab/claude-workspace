@@ -20,3 +20,6 @@ jobs:
       - run: node scripts/convertir.mjs
         env:
           BLOB_READ_WRITE_TOKEN: ${{ secrets.PANTALLA_BLOB_TOKEN }}
+      - run: node scripts/continuo.mjs
+        env:
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.PANTALLA_BLOB_TOKEN }}

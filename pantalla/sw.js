@@ -33,7 +33,7 @@ self.addEventListener('fetch', e => {
         if (r.ok) {
           await c.put(url.pathname + url.search, r.clone());
           const lista = await r.clone().json();
-          const vigentes = new Set(lista.map(x => x.url));
+          const vigentes = new Set(lista.flatMap(x => [x.cont || x.url, x.poster]).filter(Boolean));
           const v = await caches.open(VIDEOS);
           for (const req of await v.keys()) if (!vigentes.has(req.url)) await v.delete(req);
         }

@@ -91,8 +91,8 @@ function cuandoTermina() {
   }
   avanzar();
 }
-v.onended = cuandoTermina;
-v.onerror = () => { errores.push('video err ' + (v.error && v.error.code) + ' ' + (v.error && v.error.message)); avanzar(); }; // formato que la tele no lee: saltar
+v.onended = () => { if (!continuo) cuandoTermina(); };
+v.onerror = () => { if (continuo) return volverAlViejo('video ' + (v.error && v.error.code) + ' ' + (v.error && v.error.message)); errores.push('video err ' + (v.error && v.error.code) + ' ' + (v.error && v.error.message)); avanzar(); }; // formato que la tele no lee: saltar
 
 let avanzando = false;
 async function avanzar() {
@@ -108,10 +108,100 @@ async function avanzar() {
   } finally { avanzando = false; }
 }
 
+// ===== Modo continuo =====
+// Todos los videos se pegan uno atrás del otro en UNA sola reproducción (MediaSource): la tele nunca cambia
+// de archivo, así que no hay negro entre video y video. Si la tele no lo soporta, vuelve al modo de arriba.
+const MIME = 'video/mp4; codecs="avc1.4d401f"';
+let continuo = null;
+function volverAlViejo(motivo) {
+  errores.push('continuo: ' + motivo); reportar('vuelve al modo viejo');
+  try { localStorage.setItem('modoViejoHasta', Date.now() + 3600 * 1000); } catch (e) {}
+  setTimeout(() => location.reload(), 1500);
+}
+function iniciarContinuo() {
+  const ms = new MediaSource(), trozos = [];
+  let sb, i = -1, ultimo = null, esperas = 0, repetidos = 0, arranco = false;
+  const fin = () => sb && sb.buffered.length ? sb.buffered.end(sb.buffered.length - 1) : 0;
+  const adelante = () => fin() - v.currentTime;
+  const dormir = t => new Promise(r => setTimeout(r, t));
+  const op = fn => new Promise((ok, mal) => {
+    sb.onupdateend = () => ok(); sb.onerror = () => mal(new Error('append'));
+    try { fn(); } catch (e) { mal(e); }
+  });
+  const limpiar = async dejar => { const h = v.currentTime - dejar; if (sb.buffered.length && h > sb.buffered.start(0) + 1) await op(() => sb.remove(0, h)); };
+  // Corta el archivo en pedazos de ~1 MB (en los límites de fragmento) para no llenar la memoria de la tele
+  function cortar(datos) {
+    const dv = new DataView(datos), partes = []; let o = 0, ini = 0;
+    while (o + 8 <= datos.byteLength) {
+      const largo = dv.getUint32(o), tipo = dv.getUint32(o + 4);
+      if (largo < 8) break;
+      if (tipo === 0x6d6f6f66 && o - ini > 1e6) { partes.push(datos.slice(ini, o)); ini = o; } // 'moof'
+      o += largo;
+    }
+    partes.push(datos.slice(ini));
+    return partes;
+  }
+  async function pegar(x) {
+    const t = { item: x.item, ini: fin(), fin: fin() };
+    trozos.push(t);
+    for (const parte of cortar(x.datos)) {
+      while (adelante() > 25) { await limpiar(5); await dormir(400); }
+      for (let k = 0; ; k++) {
+        try { await op(() => sb.appendBuffer(parte)); break; }
+        catch (e) { if (e.name !== 'QuotaExceededError' || k > 60) throw e; await limpiar(2); await dormir(1000); } // memoria llena: soltar lo ya visto
+      }
+      t.fin = fin();
+      if (!arranco) { arranco = true; v.play().catch(e => volverAlViejo('play ' + e.name)); }
+    }
+    while (trozos.length > 1 && trozos[0].fin < v.currentTime - 30) trozos.shift();
+  }
+  async function bajarSiguiente() {
+    for (let k = 0; k < Math.max(lista.length, 1); k++) {
+      if (++i >= lista.length) { i = 0; await Promise.race([cargar(), dormir(5000)]); }
+      const item = lista[i]; if (!item || !item.cont) continue; // recién subido: entra cuando termina de prepararse
+      try { const r = await fetch(item.cont); if (r.ok) return { item, datos: await r.arrayBuffer() }; } catch (e) {}
+    }
+    return null;
+  }
+  async function alimentar() {
+    let pedido = null, listo = null;
+    for (;;) {
+      if (!pedido && !listo) { pedido = bajarSiguiente().then(x => { listo = x; }, () => {}).then(() => { pedido = null; }); }
+      if (listo && adelante() < 25) { const x = listo; listo = null; await pegar(x); ultimo = x; await limpiar(10); continue; }
+      if (!listo && ultimo && adelante() < 4) { repetidos++; await pegar(ultimo); } // internet lento: repetir antes que quedar en negro
+      await dormir(400);
+    }
+  }
+  ms.addEventListener('sourceopen', () => {
+    if (sb) return;
+    try { sb = ms.addSourceBuffer(MIME); sb.mode = 'sequence'; } catch (e) { return volverAlViejo('buffer ' + e.name); }
+    alimentar().catch(e => volverAlViejo(e.name + ' ' + e.message));
+  });
+  // Mientras abre la página, el primer cuadro como foto en vez de negro
+  const p = lista.find(x => x.cont && x.poster);
+  if (p) { f.src = p.poster; f.style.display = 'block'; }
+  const soltar = () => { if (v.currentTime > 0.1) { f.style.display = 'none'; v.removeEventListener('timeupdate', soltar); } };
+  v.addEventListener('timeupdate', soltar);
+  v.addEventListener('waiting', () => { if (arranco) esperas++; });
+  let antes = -1, quietos = 0;
+  setInterval(() => {
+    if (v.currentTime !== antes) { antes = v.currentTime; quietos = 0; return; }
+    if (!arranco) return;
+    if (++quietos === 3) { v.currentTime += 0.2; v.play().catch(() => {}); }
+    if (quietos > 8) { quietos = -1e9; volverAlViejo('trabado en ' + v.currentTime.toFixed(1)); }
+  }, 2000);
+  continuo = {
+    ahora: () => trozos.find(t => v.currentTime >= t.ini && v.currentTime < t.fin),
+    info: () => ({ total: +v.currentTime.toFixed(1), adelante: +adelante().toFixed(1), esperas, repetidos, pedazos: sb ? sb.buffered.length : 0 }),
+    trozos,
+  };
+  v.src = URL.createObjectURL(ms);
+}
+
 // Si un video no avanza en 10 s, saltar (evita imagen congelada)
 let ultT = -1, quieto = 0;
 setInterval(() => {
-  if (!actual || esFoto(actual.item.nombre)) return;
+  if (continuo || !actual || esFoto(actual.item.nombre)) return;
   if (v.currentTime === ultT) { if (++quieto >= 5) { quieto = 0; avanzar(); } } else quieto = 0;
   ultT = v.currentTime;
 }, 2000);
@@ -120,19 +210,26 @@ setInterval(() => {
 const errores = [];
 window.onerror = (m) => errores.push(String(m).slice(0, 200));
 function reportar(extra) {
-  const d = { local: LOCAL, extra, n: lista.length, idx, sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller),
-    actual: actual ? { src: actual.item.nombre.slice(0, 30), url: actual.item.url, t: v.currentTime.toFixed(1), dur: v.duration, paused: v.paused, rs: v.readyState, err: v.error && v.error.code, w: v.videoWidth, h: v.videoHeight } : null,
+  const trozo = continuo && continuo.ahora();
+  const d = { local: LOCAL, modo: continuo ? 'continuo' : 'viejo', cont: continuo && continuo.info(), extra, n: lista.length, idx, sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller),
+    actual: trozo ? { src: trozo.item.nombre.slice(0, 30), url: trozo.item.url, t: (v.currentTime - trozo.ini).toFixed(1), dur: trozo.fin - trozo.ini, paused: v.paused, rs: v.readyState, err: v.error && v.error.code, w: v.videoWidth, h: v.videoHeight } : actual ? { src: actual.item.nombre.slice(0, 30), url: actual.item.url, t: v.currentTime.toFixed(1), dur: v.duration, paused: v.paused, rs: v.readyState, err: v.error && v.error.code, w: v.videoWidth, h: v.videoHeight } : null,
     proxListo: !!(proximo && proximo.listo), errores: errores.splice(0) };
   fetch('/api/log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) }).catch(() => {});
 }
-setInterval(reportar, 15000);
+setInterval(() => reportar(), 15000);
 reportar('inicio');
 
 // Guarda página y videos en la tele para que sigan pasando sin WiFi (ver sw.js)
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-cargar().then(() => { if (!lista.length) return setTimeout(() => location.reload(), 30000); avanzar(); });
-setTimeout(() => location.reload(), 6 * 3600 * 1000);
+cargar().then(() => {
+  if (!lista.length) return setTimeout(() => location.reload(), 30000);
+  let viejo = false; try { viejo = Date.now() < +(localStorage.getItem('modoViejoHasta') || 0); } catch (e) {}
+  if (!viejo && lista.some(x => x.cont) && window.MediaSource && MediaSource.isTypeSupported(MIME)) iniciarContinuo(); else avanzar();
+});
+// Recarga de limpieza: de madrugada, para que el corte no lo vea nadie
+const abrio = Date.now();
+setInterval(() => { if (new Date().getHours() === 4 && Date.now() - abrio > 2 * 3600 * 1000) location.reload(); }, 600000);
 // Si se publica una versión nueva del reproductor, la tele recarga sola (revisa cada 2 min)
 let miVersion = null;
 setInterval(async () => {
