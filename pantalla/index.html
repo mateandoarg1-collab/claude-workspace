@@ -163,12 +163,30 @@ function iniciarContinuo() {
     }
     return null;
   }
+  // El que sigue en la rueda entre los ya guardados en la tele (sin usar internet)
+  let rueda = -1;
+  async function guardado() {
+    try {
+      const c = await caches.open('pantalla-videos');
+      for (let k = 0; k < lista.length; k++) {
+        const item = lista[rueda = (rueda + 1) % lista.length];
+        if (!item.cont || (ultimo && lista.length > 2 && item.cont === ultimo.item.cont)) continue;
+        const r = await c.match(item.cont);
+        if (r) return { item, datos: await Promise.race([r.arrayBuffer(), dormir(3000).then(() => Promise.reject())]) };
+      }
+    } catch (e) {}
+    return null;
+  }
   async function alimentar() {
     let pedido = null, listo = null;
     for (;;) {
       if (!pedido && !listo) { pedido = bajarSiguiente().then(x => { listo = x; }, () => {}).then(() => { pedido = null; }); }
       if (listo && adelante() < 25) { const x = listo; listo = null; await pegar(x); ultimo = x; await limpiar(10); continue; }
-      if (!listo && ultimo && adelante() < 4) { repetidos++; await pegar(ultimo); } // internet lento: repetir antes que quedar en negro
+      if (!listo && ultimo && adelante() < 5) { // internet lento: rotar los que ya están en la tele antes que quedar en negro
+        repetidos++;
+        const otro = await guardado();
+        await pegar(otro || ultimo);
+      }
       await dormir(400);
     }
   }
@@ -192,7 +210,7 @@ function iniciarContinuo() {
   }, 2000);
   continuo = {
     ahora: () => trozos.find(t => v.currentTime >= t.ini && v.currentTime < t.fin),
-    info: () => ({ total: +v.currentTime.toFixed(1), adelante: +adelante().toFixed(1), esperas, repetidos, pedazos: sb ? sb.buffered.length : 0 }),
+    info: () => ({ total: +v.currentTime.toFixed(1), adelante: +adelante().toFixed(1), esperas, repetidos, bajando: lista[i] && lista[i].nombre.slice(0, 20), pedazos: sb ? sb.buffered.length : 0 }),
     trozos,
   };
   v.src = URL.createObjectURL(ms);
