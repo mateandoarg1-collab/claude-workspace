@@ -18,7 +18,8 @@ self.addEventListener('fetch', e => {
       const hit = await c.match(url.href);
       if (hit) return hit;
       const r = await fetch(url.href);
-      if (r.ok) await c.put(url.href, r.clone());
+      // Se guarda aparte: si la memoria de la tele está llena, el video igual pasa
+      if (r.ok) { const copia = r.clone(); e.waitUntil(c.put(url.href, copia).catch(() => {})); }
       return r;
     }));
     return;

@@ -155,11 +155,32 @@ function iniciarContinuo() {
     }
     while (trozos.length > 1 && trozos[0].fin < v.currentTime - 30) trozos.shift();
   }
+  // Baja contando lo recibido; si pasan 40 s sin que llegue nada, corta y sigue con otro
+  let recibido = 0;
+  async function traer(url) {
+    const ctl = new AbortController(); recibido = 0;
+    let reloj; const vivo = () => { clearTimeout(reloj); reloj = setTimeout(() => ctl.abort(), 40000); };
+    try {
+      vivo();
+      const r = await fetch(url, { signal: ctl.signal });
+      if (!r.ok) throw new Error('estado ' + r.status);
+      const lector = r.body.getReader(), partes = [];
+      for (;;) { const { done, value } = await lector.read(); if (done) break; vivo(); partes.push(value); recibido += value.length; }
+      const todo = new Uint8Array(recibido); let o = 0;
+      for (const p of partes) { todo.set(p, o); o += p.length; }
+      return todo.buffer;
+    } finally { clearTimeout(reloj); }
+  }
+  const recientes = []; // últimos 3 en memoria, por si no se pudieron guardar
+  let memoria = null;
+  const medir = async () => { try { const e = await navigator.storage.estimate(); memoria = { usado: Math.round(e.usage / 1e6), max: Math.round(e.quota / 1e6), guardados: (await (await caches.open('pantalla-videos')).keys()).length }; } catch (e) {} };
+  medir(); setInterval(medir, 30000);
   async function bajarSiguiente() {
     for (let k = 0; k < Math.max(lista.length, 1); k++) {
       if (++i >= lista.length) { i = 0; await Promise.race([cargar(), dormir(5000)]); }
       const item = lista[i]; if (!item || !item.cont) continue; // recién subido: entra cuando termina de prepararse
-      try { const r = await fetch(item.cont); if (r.ok) return { item, datos: await r.arrayBuffer() }; } catch (e) {}
+      try { return { item, datos: await traer(item.cont) }; }
+      catch (e) { if (errores.length < 5) errores.push('bajar ' + item.nombre.slice(0, 15) + ': ' + e.name + ' ' + String(e.message).slice(0, 60)); await dormir(1000); }
     }
     return null;
   }
@@ -181,11 +202,13 @@ function iniciarContinuo() {
     let pedido = null, listo = null;
     for (;;) {
       if (!pedido && !listo) { pedido = bajarSiguiente().then(x => { listo = x; }, () => {}).then(() => { pedido = null; }); }
-      if (listo && adelante() < 25) { const x = listo; listo = null; await pegar(x); ultimo = x; await limpiar(10); continue; }
+      if (listo && adelante() < 25) { const x = listo; listo = null; await pegar(x); ultimo = x; recientes.push(x); if (recientes.length > 3) recientes.shift(); await limpiar(10); continue; }
       if (!listo && ultimo && adelante() < 5) { // internet lento: rotar los que ya están en la tele antes que quedar en negro
         repetidos++;
         const otro = await guardado();
-        await pegar(otro || ultimo);
+        if (otro) ultimo = otro;
+        else { ultimo = recientes.shift() || ultimo; recientes.push(ultimo); }
+        await pegar(ultimo);
       }
       await dormir(400);
     }
@@ -210,7 +233,7 @@ function iniciarContinuo() {
   }, 2000);
   continuo = {
     ahora: () => trozos.find(t => v.currentTime >= t.ini && v.currentTime < t.fin),
-    info: () => ({ total: +v.currentTime.toFixed(1), adelante: +adelante().toFixed(1), esperas, repetidos, bajando: lista[i] && lista[i].nombre.slice(0, 20), pedazos: sb ? sb.buffered.length : 0 }),
+    info: () => ({ total: +v.currentTime.toFixed(1), adelante: +adelante().toFixed(1), esperas, repetidos, recibido, memoria, bajando: lista[i] && lista[i].nombre.slice(0, 20), pedazos: sb ? sb.buffered.length : 0 }),
     trozos,
   };
   v.src = URL.createObjectURL(ms);
