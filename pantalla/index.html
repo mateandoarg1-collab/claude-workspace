@@ -108,6 +108,34 @@ async function avanzar() {
   } finally { avanzando = false; }
 }
 
+// ===== Modo fotos =====
+// Si en la pantalla hay solo fotos, se muestran como imagen original (más nítidas que pasadas a video).
+// Con una sola queda fija; con varias rota cada FOTO_SEG. Si suben un video, recarga y va al modo continuo.
+let fotos = false;
+const soloFotos = () => lista.length > 0 && lista.every(x => esFoto(x.nombre));
+async function iniciarFotos() {
+  fotos = true;
+  let k = -1, ultimaLista = Date.now();
+  for (;;) {
+    if (Date.now() - ultimaLista > 60000) {
+      ultimaLista = Date.now(); await cargar();
+      if (!soloFotos()) return location.reload();
+    }
+    k = (k + 1) % lista.length;
+    const item = lista[k];
+    if (!actual || actual.item.url !== item.url) {
+      try {
+        const img = new Image(); img.src = item.url; await img.decode(); // lista antes de mostrarla: sin parpadeo
+        img.style.display = 'block'; document.body.appendChild(img);
+        const vieja = actual && actual.img;
+        actual = { item, url: item.url, img }; idx = k;
+        if (vieja) setTimeout(() => vieja.remove(), 500);
+      } catch (e) { errores.push('foto ' + item.nombre.slice(0, 20) + ': ' + e.name); }
+    }
+    await new Promise(r => setTimeout(r, FOTO_SEG * 1000));
+  }
+}
+
 // ===== Modo continuo =====
 // Todos los videos se pegan uno atrás del otro en UNA sola reproducción (MediaSource): la tele nunca cambia
 // de archivo, así que no hay negro entre video y video. Si la tele no lo soporta, vuelve al modo de arriba.
@@ -242,7 +270,7 @@ function iniciarContinuo() {
 // Si un video no avanza en 10 s, saltar (evita imagen congelada)
 let ultT = -1, quieto = 0;
 setInterval(() => {
-  if (continuo || !actual || esFoto(actual.item.nombre)) return;
+  if (fotos || continuo || !actual || esFoto(actual.item.nombre)) return;
   if (v.currentTime === ultT) { if (++quieto >= 5) { quieto = 0; avanzar(); } } else quieto = 0;
   ultT = v.currentTime;
 }, 2000);
@@ -252,8 +280,8 @@ const errores = [];
 window.onerror = (m) => errores.push(String(m).slice(0, 200));
 function reportar(extra) {
   const trozo = continuo && continuo.ahora();
-  const d = { local: LOCAL, modo: continuo ? 'continuo' : 'viejo', cont: continuo && continuo.info(), extra, n: lista.length, idx, sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller),
-    actual: trozo ? { src: trozo.item.nombre.slice(0, 30), url: trozo.item.url, t: (v.currentTime - trozo.ini).toFixed(1), dur: trozo.fin - trozo.ini, paused: v.paused, rs: v.readyState, err: v.error && v.error.code, w: v.videoWidth, h: v.videoHeight } : actual ? { src: actual.item.nombre.slice(0, 30), url: actual.item.url, t: v.currentTime.toFixed(1), dur: v.duration, paused: v.paused, rs: v.readyState, err: v.error && v.error.code, w: v.videoWidth, h: v.videoHeight } : null,
+  const d = { local: LOCAL, modo: fotos ? 'fotos' : continuo ? 'continuo' : 'viejo', cont: continuo && continuo.info(), extra, n: lista.length, idx, sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller),
+    actual: trozo ? { src: trozo.item.nombre.slice(0, 30), url: trozo.item.url, t: (v.currentTime - trozo.ini).toFixed(1), dur: trozo.fin - trozo.ini, paused: v.paused, rs: v.readyState, err: v.error && v.error.code, w: v.videoWidth, h: v.videoHeight } : actual ? { src: actual.item.nombre.slice(0, 30), url: actual.item.url, t: v.currentTime.toFixed(1), dur: v.duration, paused: v.paused, rs: v.readyState, err: v.error && v.error.code, w: fotos ? actual.img.naturalWidth : v.videoWidth, h: fotos ? actual.img.naturalHeight : v.videoHeight, vista: fotos ? innerWidth + 'x' + innerHeight + ' x' + devicePixelRatio : undefined } : null,
     proxListo: !!(proximo && proximo.listo), errores: errores.splice(0) };
   fetch('/api/log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) }).catch(() => {});
 }
@@ -269,11 +297,12 @@ cargar().then(() => {
     return setTimeout(() => location.reload(), 30000);
   }
   let viejo = false; try { viejo = Date.now() < +(localStorage.getItem('modoViejoHasta') || 0); } catch (e) {}
+  if (soloFotos()) return iniciarFotos();
   if (!viejo && lista.some(x => x.cont) && window.MediaSource && MediaSource.isTypeSupported(MIME)) iniciarContinuo(); else avanzar();
 });
 // Primer video de una pantalla nueva: arranca en el modo viejo y pasa al continuo cuando están listas las copias
 setInterval(async () => {
-  if (continuo || !lista.length || !window.MediaSource || !MediaSource.isTypeSupported(MIME)) return;
+  if (fotos || continuo || !lista.length || !window.MediaSource || !MediaSource.isTypeSupported(MIME)) return;
   try { if (Date.now() < +(localStorage.getItem('modoViejoHasta') || 0)) return; } catch (e) { return; }
   await cargar();
   if (lista.length && lista.every(x => x.cont)) location.reload();

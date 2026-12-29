@@ -15,7 +15,7 @@ h1{font-size:20px;margin-bottom:4px}
 @keyframes p{50%{opacity:.3}}
 .marco{width:min(90vw,calc((100vh - 170px) * 9 / 16));aspect-ratio:9/16;background:#000;border:10px solid #222;border-radius:14px;overflow:hidden;position:relative}
 .acostada .marco{width:min(92vw,900px);aspect-ratio:16/9}
-.marco video{width:100%;height:100%;object-fit:cover}
+.marco video,.marco img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
 #info{margin-top:12px;font-size:13px;color:#8fa38a;text-align:center;line-height:1.5}
 a{color:#10b981}
 </style>
@@ -25,7 +25,7 @@ a{color:#10b981}
 <h1 id="titulo">Pantalla del local MDP</h1>
 <script>{const l=new URLSearchParams(location.search).get('local')||'mdp';const b=document.getElementById({palermo:'tp',mostrador:'tv'}[l]||'tm');b.style.background='#10b981';b.style.color='#000';document.getElementById('titulo').textContent={palermo:'Pantalla del local Palermo',mostrador:'Pantalla del mostrador MDP'}[l]||'Pantalla del local MDP';if(l==='mostrador')document.body.classList.add('acostada');}</script>
 <div id="estado"><span class="dot"></span><span id="txt">Conectando…</span></div>
-<div class="marco"><video id="v" muted playsinline autoplay loop></video></div>
+<div class="marco"><video id="v" muted playsinline autoplay loop></video><img id="foto" alt="" style="display:none"></div>
 <div id="info"></div>
 <div id="info2" style="margin-top:8px;font-size:13px"><a href="/subir">Subir o sacar videos</a></div>
 <script>
@@ -42,7 +42,10 @@ async function actualizar() {
   if (hace < 45) { est.className = 'vivo'; txt.textContent = 'EN VIVO'; }
   else { est.className = 'caida'; txt.textContent = `Sin señal de la tele hace ${hace < 120 ? hace + ' s' : Math.round(hace / 60) + ' min'} (¿apagada o sin internet?)`; }
   const a = e.actual;
-  if (a && a.url) {
+  const foto = document.getElementById('foto'), esFoto = a && a.url && /\.(jpe?g|png|webp|gif)$/i.test(a.url);
+  foto.style.display = esFoto ? 'block' : 'none';
+  if (esFoto) { if (foto.src !== a.url) foto.src = a.url; urlActual = ''; info.textContent = `Foto ${(e.idx ?? 0) + 1} de ${e.n} · ${nombre(a.src)}`; }
+  else if (a && a.url) {
     const esperado = (+a.t || 0) + (a.paused ? 0 : hace);
     if (a.url !== urlActual) { urlActual = a.url; v.src = a.url; v.addEventListener('loadedmetadata', () => { v.currentTime = esperado % (v.duration || 1e9); v.play().catch(() => {}); }, { once: true }); }
     else if (Math.abs(v.currentTime - esperado % (v.duration || 1e9)) > 3) v.currentTime = esperado % (v.duration || 1e9);
