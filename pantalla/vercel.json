@@ -1,1 +1,1 @@
-{"cleanUrls":true,"rewrites":[{"source":"/palermo","destination":"/"}]}
+{"cleanUrls":true,"rewrites":[{"source":"/palermo","destination":"/"},{"source":"/mostrador","destination":"/"}]}

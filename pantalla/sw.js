@@ -47,7 +47,7 @@ self.addEventListener('fetch', e => {
   }
 
   // Página: con internet la más nueva; sin internet la guardada
-  if (url.origin === location.origin && (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/palermo')) {
+  if (url.origin === location.origin && (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/palermo' || url.pathname === '/mostrador')) {
     e.respondWith((async () => {
       const c = await caches.open(PAGINA);
       try { const r = await fetch(e.request); if (r.ok) await c.put(url.pathname, r.clone()); return r; }

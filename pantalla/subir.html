@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pantalla MDP · Subir videos</title>
+<title>Pantallas · Subir videos</title>
 <style>
 .tabs{display:flex;gap:8px;margin-bottom:12px}.tab{flex:1;padding:12px;border-radius:10px;border:1px solid #2a3a2a;background:#111a12;color:#cfe;font-size:16px;font-weight:600}.tab.on{background:#10b981;color:#000;border-color:#10b981}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -27,7 +27,7 @@ button:disabled{opacity:.5}
 </style>
 </head>
 <body>
-<h1>Pantalla del local MDP</h1>
+<h1>Pantallas de los locales</h1>
 <div class="sub">Lo que subas acá se pasa en la tele, en loop, en este orden. · <a id="envivo" href="/envivo" style="color:#10b981">Ver la tele en vivo</a></div>
 
 <div id="login" class="card">
@@ -38,7 +38,8 @@ button:disabled{opacity:.5}
 </div>
 
 <div id="app" class="hidden">
-  <div class="tabs"><button class="tab" data-l="mdp" onclick="elegir('mdp')">Tele MDP</button><button class="tab" data-l="palermo" onclick="elegir('palermo')">Tele Palermo</button></div>
+  <div class="tabs"><button class="tab" data-l="mdp" onclick="elegir('mdp')">Tele MDP</button><button class="tab" data-l="palermo" onclick="elegir('palermo')">Tele Palermo</button><button class="tab" data-l="mostrador" onclick="elegir('mostrador')">Mostrador MDP</button></div>
+  <div id="aviso" style="color:#8fa38a;font-size:14px;margin-bottom:12px"></div>
   <div class="card">
     <label class="btn" for="file">+ Subir videos</label>
     <input id="file" type="file" accept="video/*,image/*" multiple class="hidden">
@@ -56,8 +57,8 @@ import { upload } from 'https://esm.sh/@vercel/blob@2.9.0/client';
 const $ = id => document.getElementById(id);
 let PIN = localStorage.getItem('pantallaPin') || '';
 let LOCAL = localStorage.getItem('pantallaLocal') || 'mdp';
-const PREF = { mdp: 'videos/', palermo: 'palermo/' };
-window.elegir = l => { LOCAL = l; localStorage.setItem('pantallaLocal', l); document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.l === l)); listar(); $('envivo').href = '/envivo?local=' + l; };
+const PREF = { mdp: 'videos/', palermo: 'palermo/', mostrador: 'mostrador/' };
+window.elegir = l => { LOCAL = l; localStorage.setItem('pantallaLocal', l); document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.l === l)); listar(); $('envivo').href = '/envivo?local=' + l; $('aviso').textContent = l === 'mostrador' ? 'Pantalla chica del mostrador: va acostada. Subí videos HORIZONTALES (1280x720 o 1920x1080).' : 'Tele parada: subí videos VERTICALES (720x1280 o 1080x1920).'; };
 
 window.entrar = async () => {
   const p = $('pin').value.trim();

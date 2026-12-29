@@ -7,9 +7,9 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// Una carpeta por local: MDP = videos/, Palermo = palermo/
+// Una carpeta por local: MDP = videos/, Palermo = palermo/, mostrador de MDP (horizontal) = mostrador/
 const blobs = [];
-for (const prefix of ['videos/', 'palermo/']) blobs.push(...(await list({ prefix, limit: 1000 })).blobs);
+for (const prefix of ['videos/', 'palermo/', 'mostrador/']) blobs.push(...(await list({ prefix, limit: 1000 })).blobs);
 const tmp = mkdtempSync(join(tmpdir(), 'pantalla-'));
 let n = 0;
 try {

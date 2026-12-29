@@ -10,7 +10,7 @@ import { codificar, poster } from './codificar.mjs';
 
 const RAIZ = 'continuo1/';
 const todos = async prefix => { const r = []; let cursor; do { const p = await list({ prefix, limit: 1000, cursor }); r.push(...p.blobs); cursor = p.hasMore ? p.cursor : null; } while (cursor); return r; };
-const originales = [...await todos('videos/'), ...await todos('palermo/')];
+const originales = [...await todos('videos/'), ...await todos('palermo/'), ...await todos('mostrador/')];
 const hechos = await todos(RAIZ);
 const ya = new Set(hechos.map(b => b.pathname));
 const validos = new Set();
@@ -24,7 +24,7 @@ try {
     try {
       const ent = join(tmp, 'in'), sal = join(tmp, 'out.mp4'), img = join(tmp, 'out.jpg');
       writeFileSync(ent, Buffer.from(await (await fetch(b.url)).arrayBuffer()));
-      await codificar(ent, sal, /\.(jpe?g|png|webp|gif)$/i.test(b.pathname));
+      await codificar(ent, sal, /\.(jpe?g|png|webp|gif)$/i.test(b.pathname), b.pathname.startsWith('mostrador/'));
       await poster(sal, img);
       const op = { access: 'public', addRandomSuffix: false, allowOverwrite: true };
       await put(jpg, readFileSync(img), { ...op, contentType: 'image/jpeg' });

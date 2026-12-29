@@ -22,7 +22,7 @@ img{display:none}
 // mientras pasa el actual; al terminar, el mismo reproductor cambia de fuente al instante.
 // Si el siguiente todavía no bajó, el actual vuelve a empezar en vez de congelarse.
 const FOTO_SEG = 10;
-const LOCAL = location.pathname.startsWith('/palermo') ? 'palermo' : 'mdp';
+const LOCAL = location.pathname.startsWith('/palermo') ? 'palermo' : location.pathname.startsWith('/mostrador') ? 'mostrador' : 'mdp';
 const v = document.getElementById('v'), f = document.getElementById('f');
 let lista = [], idx = -1;
 let actual = null;   // {item, url}
@@ -264,10 +264,20 @@ reportar('inicio');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 cargar().then(() => {
-  if (!lista.length) return setTimeout(() => location.reload(), 30000);
+  if (!lista.length) {
+    document.body.insertAdjacentHTML('beforeend', '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:600 5vmin Helvetica,Arial,sans-serif">Pantalla conectada · esperando videos</div>');
+    return setTimeout(() => location.reload(), 30000);
+  }
   let viejo = false; try { viejo = Date.now() < +(localStorage.getItem('modoViejoHasta') || 0); } catch (e) {}
   if (!viejo && lista.some(x => x.cont) && window.MediaSource && MediaSource.isTypeSupported(MIME)) iniciarContinuo(); else avanzar();
 });
+// Primer video de una pantalla nueva: arranca en el modo viejo y pasa al continuo cuando están listas las copias
+setInterval(async () => {
+  if (continuo || !lista.length || !window.MediaSource || !MediaSource.isTypeSupported(MIME)) return;
+  try { if (Date.now() < +(localStorage.getItem('modoViejoHasta') || 0)) return; } catch (e) { return; }
+  await cargar();
+  if (lista.length && lista.every(x => x.cont)) location.reload();
+}, 60000);
 // Recarga de limpieza: de madrugada, para que el corte no lo vea nadie
 const abrio = Date.now();
 setInterval(() => { if (new Date().getHours() === 4 && Date.now() - abrio > 2 * 3600 * 1000) location.reload(); }, 600000);
