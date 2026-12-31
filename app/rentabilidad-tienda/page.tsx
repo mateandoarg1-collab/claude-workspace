@@ -320,7 +320,7 @@ export default function RentabilidadTienda() {
         { nombre: 'Mercado Pago · descuentos de campañas', valor: -k.cupon, nota: 'Promos de Mercado Pago con descuento al comprador: la parte que pone la tienda' },
         { nombre: 'Mercado Pago · sin separar', valor: -k.mpSinAbrir, nota: `Ventas anteriores al desglose: comisión y cuotas juntas, ${de(k.mpSinAbrir, k.baseMpSinAbrir)} de lo cobrado` },
         { nombre: 'GoCuotas', valor: -k.gocuotas, nota: `${de(k.gocuotas, k.baseGocuotas)} de lo cobrado por GoCuotas (7,9% + IVA)` },
-        { nombre: 'Transferencias', valor: -k.transferencia, nota: `${de(k.transferencia, k.baseTransferencia)} de la financiera` },
+        { nombre: 'Transferencias', valor: -k.transferencia, nota: `${k.baseTransferencia ? ((k.transferencia / k.baseTransferencia) * 100).toLocaleString('es-AR', { maximumFractionDigits: 2 }) : '–'}% de la financiera sobre lo transferido` },
         { nombre: 'Tarjeta en el local', valor: -k.local, nota: `${de(k.local, k.baseLocal)} de lo cobrado: promedio de Point y QR de los últimos 30 días` },
         { nombre: 'Otros medios', valor: -k.otros },
       ].filter((c) => Math.abs(c.valor) >= 0.5).map((c) => ({ ...c, sub: true }))
