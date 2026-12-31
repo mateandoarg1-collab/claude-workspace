@@ -5,7 +5,8 @@
 //     GoCuotas y lo cobrado en el local); las transferencias no se facturan y entran enteras (Juampi, 25-oct-2026).
 //     El envío que paga el comprador se lo lleva OCA.
 //   - Envío de la tienda: lo que cuesta el envío gratis (Empretienda lo cotiza con la cuenta de OCA), sin IVA.
-//   - Comisión: Mercado Pago, la real de cada pago (comisión + costo de cuotas sin interés), sin IVA.
+//   - Comisión: Mercado Pago, la real de cada pago (comisión + costo de cuotas sin interés), sin IVA. De ese total se
+//     guarda aparte cuánto es costo de cuotas (com_cuotas) y cuánto descuentos de campañas de MP (com_cupon).
 //     GoCuotas: 7,9% + IVA sobre lo cobrado (con el envío), a 22 días hábiles (condiciones de la cuenta, 25-oct-2026).
 //     Transferencia: 3% de lo transferido, que cobra la financiera.
 //   - Impuestos de lo facturado: IIBB 5% de la venta sin IVA e impuesto a los débitos y créditos 1,2% de lo cobrado
@@ -139,8 +140,13 @@ async function comisionMP(id) {
     if (r?.ok) {
       const p = await r.json();
       // solo lo que paga la tienda: en cuotas con interés la financiación la paga el cliente (fee_payer 'payer')
-      const comision = (p.fee_details ?? []).filter((f) => f.fee_payer !== 'payer').reduce((s, f) => s + (f.amount || 0), 0);
-      return { comision, cuotas: p.installments ?? 1 };
+      const cargos = (p.fee_details ?? []).filter((f) => f.fee_payer !== 'payer');
+      const de = (tipo) => cargos.filter((f) => f.type === tipo).reduce((s, f) => s + (f.amount || 0), 0);
+      const comision = cargos.reduce((s, f) => s + (f.amount || 0), 0);
+      // Desglose (31-dic-2026, Juampi: ver aparte el % de MP y el de las cuotas): financing_fee = costo de las cuotas sin
+      // interés; coupon_fee = la parte que pone la tienda en los descuentos de campañas de MP (MP pone otro tanto).
+      // El resto (mercadopago_fee) es la comisión de MP.
+      return { comision, cuotas: p.installments ?? 1, financiacion: de('financing_fee'), cupones: de('coupon_fee') };
     }
     if (r && r.status === 404) return null;
     await new Promise((ok) => setTimeout(ok, 1500 * (i + 1)));
@@ -395,11 +401,13 @@ const filas = ventas.map((v) => {
     r2(impuestos), r2(c.cmv), r2(packaging), r2(ventaSinIva + envioCobrado - comision - envioTienda - impuestos - debCred - c.cmv - packaging),
     c.sin_costo, sinComision, mp?.cuotas ?? '', String(v.fecha), JSON.stringify(productos.map((p) => ({ id: p.id, n: p.n, v: p.v, q: p.q, p: p.p }))),
     r2(debCred), facturada ? 1 : 0, (c.sin_costo_n ?? []).join(' | '),
+    // parte de `comision` (sin IVA) que es costo de cuotas y descuentos de campañas de MP; vacío = sin desglose
+    metodo === 'mercadopago' && mp ? r2(mp.financiacion / IVA) : '', metodo === 'mercadopago' && mp ? r2(mp.cupones / IVA) : '',
   ];
 });
 const COLS = ['fecha', 'order_id', 'numero', 'canal', 'pago', 'envio', 'cp', 'provincia', 'ciudad', 'unidades', 'venta', 'descuentos',
   'envio_cobrado', 'comision', 'envio_tienda', 'impuestos', 'costo', 'packaging', 'neto', 'sin_costo', 'sin_comision', 'cuotas', 'creada', 'productos', 'deb_cred', 'facturada',
-  'sin_costo_productos'];
+  'sin_costo_productos', 'com_cuotas', 'com_cupon'];
 
 const ads = await pautaPorDia(desde, hasta);
 const suma = (i) => Math.round(filas.reduce((s, f) => s + f[i], 0)).toLocaleString('es-AR');

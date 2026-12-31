@@ -15,6 +15,11 @@ type Ind = { pauta: number; machado: number; adicionales: number; ganancia: numb
 type Total = Totales & Ind & {
   meta: number; google: number; tiktok: number; sinCosto: number; sinComision: number; otros: (CostoAdicional & { total: number })[];
   machadoShopify: number; machadoMetaShopify: number; machadoMotivo: string | null;
+  comisiones?: {
+    mp: number; cuotas: number; cupon: number; mpSinAbrir: number; gocuotas: number; transferencia: number; local: number; otros: number;
+    baseMp: number; baseMpSinAbrir: number; baseGocuotas: number; baseTransferencia: number; baseLocal: number;
+    porCuotas: { cuotas: number; ventas: number; base: number; mp: number; costo: number }[];
+  };
 };
 type Dia = Totales & Ind & { fecha: string };
 type Producto = { id: string; nombre: string; foto: string | null; link: string | null; unidades: number; venta: number; costo: number; neto: number };
@@ -23,7 +28,7 @@ type Venta = {
   fecha: string; order_id: string; numero: string; canal: string; pago: string; envio: string; cp: string; provincia: string; ciudad: string;
   unidades: number; venta: number; descuentos: number; envio_cobrado: number; comision: number; envio_tienda: number; impuestos: number;
   costo: number; packaging: number; neto: number; sin_costo: number; sin_comision: number; cuotas: number | null; creada: string;
-  deb_cred: number; facturada: boolean;
+  deb_cred: number; facturada: boolean; com_cuotas?: number | null; com_cupon?: number | null;
   productos: { id: string; n: string; v: string; q: number; p: number; foto: string | null }[];
 };
 type Data = {
@@ -101,7 +106,13 @@ function DetalleVenta({ v, onCerrar }: { v: Venta; onCerrar: () => void }) {
   }, [onCerrar]);
   const filas = [
     ...(v.envio_cobrado ? [{ nombre: 'Envío que pagó el cliente', valor: v.envio_cobrado }] : []),
-    { nombre: `Comisión de cobro (${PAGO[v.pago] ?? v.pago}${v.cuotas && v.cuotas > 1 ? `, ${v.cuotas} cuotas` : ''})`, valor: -v.comision },
+    ...(v.pago === 'mercadopago' && v.com_cuotas != null
+      ? [
+          { nombre: 'Comisión de Mercado Pago', valor: -(v.comision - v.com_cuotas - (v.com_cupon ?? 0)) },
+          ...(v.com_cuotas ? [{ nombre: `Cuotas sin interés (${v.cuotas ?? ''} cuotas)`, valor: -v.com_cuotas }] : []),
+          ...(v.com_cupon ? [{ nombre: 'Descuento de campaña de Mercado Pago', valor: -v.com_cupon }] : []),
+        ]
+      : [{ nombre: `Comisión de cobro (${PAGO[v.pago] ?? v.pago}${v.cuotas && v.cuotas > 1 ? `, ${v.cuotas} cuotas` : ''})`, valor: -v.comision }]),
     { nombre: 'Envío (lo que cobra OCA)', valor: -v.envio_tienda },
     { nombre: v.facturada ? 'IIBB (5% de venta y envío sin IVA)' : 'IIBB (no se factura)', valor: -v.impuestos },
     { nombre: v.facturada ? 'Imp. débitos y créditos (1,2%)' : 'Imp. débitos y créditos (no se factura)', valor: -v.deb_cred },
@@ -299,11 +310,28 @@ export default function RentabilidadTienda() {
   const serie = (f: (x: Dia) => number | null) => (d?.serie ?? []).map((x) => ({ fecha: x.fecha, v: f(x) }));
   const conPauta = canal !== 'local';
 
-  const cascada = t
+  // Comisión de cobro abierta por concepto: renglones chicos debajo del total (suman lo mismo, no se restan de nuevo).
+  const k = t?.comisiones;
+  const de = (monto: number, base: number) => (base ? pct(monto, base) : '');
+  const abierta: { nombre: string; valor: number; nota?: string; total?: boolean; sub?: boolean }[] = k
+    ? [
+        { nombre: 'Mercado Pago · comisión', valor: -k.mp, nota: `${de(k.mp, k.baseMp)} de lo cobrado por Mercado Pago${k.porCuotas.length > 1 ? ` (${k.porCuotas.map((g) => `${g.cuotas === 1 ? '1 pago' : `${g.cuotas} cuotas`} ${de(g.mp, g.base)}`).join(' · ')})` : ''}` },
+        { nombre: 'Mercado Pago · cuotas sin interés', valor: -k.cuotas, nota: `${de(k.cuotas, k.baseMp)} de todo lo cobrado por Mercado Pago${k.porCuotas.some((g) => g.costo) ? ` (${k.porCuotas.filter((g) => g.costo).map((g) => `${g.cuotas} cuotas ${de(g.costo, g.base)}`).join(' · ')})` : ''}` },
+        { nombre: 'Mercado Pago · descuentos de campañas', valor: -k.cupon, nota: 'Promos de Mercado Pago con descuento al comprador: la parte que pone la tienda' },
+        { nombre: 'Mercado Pago · sin separar', valor: -k.mpSinAbrir, nota: `Ventas anteriores al desglose: comisión y cuotas juntas, ${de(k.mpSinAbrir, k.baseMpSinAbrir)} de lo cobrado` },
+        { nombre: 'GoCuotas', valor: -k.gocuotas, nota: `${de(k.gocuotas, k.baseGocuotas)} de lo cobrado por GoCuotas (7,9% + IVA)` },
+        { nombre: 'Transferencias', valor: -k.transferencia, nota: `${de(k.transferencia, k.baseTransferencia)} de la financiera` },
+        { nombre: 'Tarjeta en el local', valor: -k.local, nota: `${de(k.local, k.baseLocal)} de lo cobrado: promedio de Point y QR de los últimos 30 días` },
+        { nombre: 'Otros medios', valor: -k.otros },
+      ].filter((c) => Math.abs(c.valor) >= 0.5).map((c) => ({ ...c, sub: true }))
+    : [];
+
+  const cascada: { nombre: string; valor: number; nota?: string; total?: boolean; sub?: boolean }[] = t
     ? [
         { nombre: 'Venta neta', valor: t.venta, total: true, nota: `Sin IVA lo facturado (Mercado Pago, GoCuotas, tarjeta en el local y local sin medio anotado); transferencias y efectivo no se facturan y van enteros${t.descuentos ? `. Ya con ${fmt(t.descuentos)} de descuentos` : ''}` },
         { nombre: 'Envío que pagó el cliente', valor: t.envio_cobrado, nota: 'Entra a la tienda: sobre eso se pagan comisión, cuotas, IIBB y débitos y créditos (sin IVA lo facturado)' },
-        { nombre: 'Comisión de cobro', valor: -t.comision, nota: 'Mercado Pago (con el costo de las cuotas sin interés), GoCuotas 7,9% + IVA, transferencias 3,25% de la financiera y tarjeta en el local (promedio de Point de los últimos 30 días)' },
+        { nombre: 'Comisión de cobro', valor: -t.comision, nota: abierta.length ? 'Lo que cuesta cobrar, sin IVA. Abajo, abierto por medio de pago (ya está dentro de este total)' : 'Mercado Pago (con el costo de las cuotas sin interés), GoCuotas 7,9% + IVA, transferencias 3,25% de la financiera y tarjeta en el local (promedio de Point de los últimos 30 días)' },
+        ...abierta,
         { nombre: 'Envíos (lo que cobra OCA)', valor: -t.envio_tienda, nota: 'Todos los envíos por OCA, gratis y pagados por el cliente, sin IVA (el IVA se recupera)' },
         { nombre: 'IIBB (5%)', valor: -t.impuestos, nota: 'Sobre la venta y el envío sin IVA de lo facturado' },
         { nombre: 'Imp. débitos y créditos (1,2%)', valor: -t.deb_cred, nota: 'Sobre lo cobrado facturado (con IVA y envío)' },
@@ -407,6 +435,16 @@ export default function RentabilidadTienda() {
               <table className="w-full text-sm">
                 <tbody>
                   {cascada.map((c) => (
+                    c.sub ? (
+                      <tr key={c.nombre} className="text-[13px] text-slate-400">
+                        <td className="py-1 pr-2 pl-4 border-l-2 border-slate-800">
+                          {c.nombre}
+                          {c.nota && <span className="block text-[11px] text-slate-500">{c.nota}</span>}
+                        </td>
+                        <td className="py-1 text-right tabular-nums text-slate-400 align-top">{fmt(c.valor)}</td>
+                        <td className="py-1 pl-3 text-right tabular-nums text-slate-600 w-16 align-top">{pct(c.valor, t.venta)}</td>
+                      </tr>
+                    ) : (
                     <tr key={c.nombre} className={`border-t border-slate-800/60 ${c.total ? 'font-semibold' : ''}`}>
                       <td className="py-2 pr-2">
                         {c.nombre}
@@ -415,6 +453,7 @@ export default function RentabilidadTienda() {
                       <td className={`py-2 text-right tabular-nums ${c.total ? color(c.valor) : 'text-slate-300'}`}>{fmt(c.valor)}</td>
                       <td className="py-2 pl-3 text-right tabular-nums text-slate-500 w-16">{pct(c.valor, t.venta)}</td>
                     </tr>
+                    )
                   ))}
                 </tbody>
               </table>

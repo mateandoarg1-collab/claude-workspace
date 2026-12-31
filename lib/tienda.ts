@@ -12,6 +12,9 @@ export type VentaTienda = {
   comision: number; envio_tienda: number; impuestos: number; costo: number; packaging: number; neto: number;
   sin_costo: number; sin_comision: number; cuotas: number | null; creada: string; productos: ProductoVenta[];
   deb_cred: number; facturada: boolean; sin_costo_productos: string[];
+  // Mercado Pago: parte de `comision` que es costo de cuotas sin interés y descuentos de campañas de MP.
+  // null = fila vieja, sin desglose (o no es de Mercado Pago).
+  com_cuotas: number | null; com_cupon: number | null;
 };
 
 export async function getRentabilidadTienda() {
@@ -44,6 +47,7 @@ export async function getRentabilidadTienda() {
       cuotas: str(r, 'cuotas') ? num(r, 'cuotas') : null, creada: str(r, 'creada'), productos: productos(r),
       deb_cred: num(r, 'deb_cred'), facturada: str(r, 'facturada') === '1',
       sin_costo_productos: str(r, 'sin_costo_productos').split(' | ').filter(Boolean),
+      com_cuotas: str(r, 'com_cuotas') === '' ? null : num(r, 'com_cuotas'), com_cupon: str(r, 'com_cupon') === '' ? null : num(r, 'com_cupon'),
     })),
     ads: (a?.values ?? []).slice(1).map((r) => ({ fecha: String(r[0]), meta: Number(r[1]) || 0, google: Number(r[2]) || 0, total: Number(r[3]) || 0, tiktok: Number(r[4]) || 0 })),
     // Foto y link de cada producto de la tienda (pestaña emp_productos: id, nombre, link, desactivado, imagen).

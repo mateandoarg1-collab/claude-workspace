@@ -34,6 +34,48 @@ function sumar(vs: VentaTienda[]): Totales {
   return t;
 }
 
+// Comisión de cobro abierta por concepto (31-dic-2026, Juampi: ver aparte el % de MP y el de las cuotas). La suma de
+// los montos da t.comision. `base` = lo cobrado por ese medio (venta + envío, sin IVA lo facturado): el % del medio
+// es monto ÷ base. Las filas de Mercado Pago anteriores al desglose van enteras a `mpSinAbrir`.
+function abrirComision(vs: VentaTienda[]) {
+  const c = { mp: 0, cuotas: 0, cupon: 0, mpSinAbrir: 0, gocuotas: 0, transferencia: 0, local: 0, otros: 0,
+    baseMp: 0, baseMpSinAbrir: 0, baseGocuotas: 0, baseTransferencia: 0, baseLocal: 0 };
+  const porCuotas = new Map<number, { cuotas: number; ventas: number; base: number; mp: number; costo: number }>();
+  for (const v of vs) {
+    const base = v.venta + v.envio_cobrado;
+    if (v.pago === 'mercadopago') {
+      if (v.com_cuotas == null) {
+        c.mpSinAbrir += v.comision;
+        c.baseMpSinAbrir += base;
+        continue;
+      }
+      const cupon = v.com_cupon ?? 0;
+      const mp = v.comision - v.com_cuotas - cupon;
+      c.mp += mp;
+      c.cuotas += v.com_cuotas;
+      c.cupon += cupon;
+      c.baseMp += base;
+      const n = v.cuotas ?? 1;
+      const g = porCuotas.get(n) ?? { cuotas: n, ventas: 0, base: 0, mp: 0, costo: 0 };
+      g.ventas++;
+      g.base += base;
+      g.mp += mp;
+      g.costo += v.com_cuotas;
+      porCuotas.set(n, g);
+    } else if (v.pago === 'gocuotas') {
+      c.gocuotas += v.comision;
+      c.baseGocuotas += base;
+    } else if (v.pago === 'transferencia' || v.pago === 'local-transferencia') {
+      c.transferencia += v.comision;
+      c.baseTransferencia += base;
+    } else if (v.pago === 'local-tarjeta') {
+      c.local += v.comision;
+      c.baseLocal += base;
+    } else c.otros += v.comision;
+  }
+  return { ...c, porCuotas: [...porCuotas.values()].sort((a, b) => a.cuotas - b.cuotas) };
+}
+
 // Honorario de Machado (ads manager): 2% de (venta online de Empretienda + venta de Shopify, con IVA, − toda la pauta).
 // Es la cuenta de su planilla. De la pauta se tiene Meta (tienda y Shopify), Google y TikTok; faltan email y MP Ads.
 const MACHADO_TASA = 0.02;
@@ -92,7 +134,8 @@ function resumen(ventas: VentaTienda[], ads: { fecha: string; meta: number; goog
   const ind = indicadores(t, pauta, machado, adicionales);
   const resultado = ind.ganancia - aparte.reduce((s, c) => s + c.total, 0);
   return { total: { ...t, ...ind, otros, aparte, resultado, meta, google: googleAds, tiktok, sinCosto: vs.reduce((s, v) => s + v.sin_costo, 0),
-    conCosto: margenConCosto(vs.map((v) => ({ venta: v.venta, neto: v.neto, sinCosto: v.sin_costo > 0 })), t.venta, t.neto, ind.ganancia), sinComision: vs.filter((v) => v.sin_comision).length }, dias, ventas: vs };
+    conCosto: margenConCosto(vs.map((v) => ({ venta: v.venta, neto: v.neto, sinCosto: v.sin_costo > 0 })), t.venta, t.neto, ind.ganancia), sinComision: vs.filter((v) => v.sin_comision).length,
+    comisiones: abrirComision(vs) }, dias, ventas: vs };
 }
 
 async function obtener(req: Request) {
