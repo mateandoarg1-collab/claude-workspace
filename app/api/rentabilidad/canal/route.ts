@@ -6,6 +6,7 @@ import { CORTE_CAJA } from '@/lib/localCajaPeriodo';
 import { sucursalDe, type Sucursal } from '@/lib/localSucursal';
 import { catalogo, equivalencias, type Producto } from '@/lib/stock';
 import { margenConCosto } from '@/lib/margenConCosto';
+import { getCostosTienda, normalizar, vigentes, type CostoProducto } from '@/lib/costosTienda';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +37,8 @@ function rango(p: string) {
 }
 
 export type Linea = { clave: string; nombre: string; monto: number; nota?: string };
-export type Orden = { id: string; fecha: string; detalle: string; venta: number; costo: number; ganancia: number; sinCosto: boolean };
+// faltan: nombres de los productos de la venta que no tienen costo (para el aviso «Faltan X costos»)
+export type Orden = { id: string; fecha: string; detalle: string; venta: number; costo: number; ganancia: number; sinCosto: boolean; faltan?: string[] };
 
 const sheets = () => google.sheets({ version: 'v4', auth: getAuth() });
 const get = async (id: string, range: string) =>
@@ -74,7 +76,7 @@ async function local(desde: string, hasta: string, origen: string, sucursal: Suc
   ];
   const ordenes: Orden[] = filas.map((f) => ({
     id: `N° ${f[0]}`, fecha: String(f[1]), detalle: 'caja', venta: (Number(f[3]) || 0) - (Number(f[7]) || 0), costo: (Number(f[4]) || 0) + (Number(f[5]) || 0),
-    ganancia: Number(f[11]) || 0, sinCosto: !!f[12],
+    ganancia: Number(f[11]) || 0, sinCosto: !!f[12], faltan: String(f[12] ?? '').split(' | ').map((x) => x.trim()).filter(Boolean),
   }));
   for (const v of emp?.ventas ?? []) ordenes.push({ id: `#${v.numero}`, fecha: v.fecha, detalle: 'Empretienda (Acordar)', venta: v.venta, costo: v.costo + v.packaging, ganancia: v.neto, sinCosto: v.sin_costo > 0 });
   return { lineas, ordenes, ventaBruta: venta + e('venta'), nota: partes ? `Pedidos: ${partes}. Desde el 9-nov el local sale de la caja; antes, de los pedidos «Acordar» de Empretienda.` : '' };
@@ -108,13 +110,17 @@ const plata = (x: unknown) => {
 };
 async function mayorista(desde: string, hasta: string) {
   const s = sheets();
-  const [meta, prod, pauta, cat, eqs] = await Promise.all([
+  const [meta, prod, pauta, cat, eqs, manuales] = await Promise.all([
     s.spreadsheets.get({ spreadsheetId: MAYORISTA, fields: 'sheets.properties.title' }),
     get(MAYORISTA, "'App Productos'!A2:G"),
     pautaMayorista(desde, hasta),
     catalogo().catch(() => [] as Producto[]),
     equivalencias().catch(() => new Map<string, [string, number][]>()),
+    getCostosTienda().catch(() => [] as CostoProducto[]),
   ]);
+  // Último respaldo (31-dic-2026): el costo cargado a mano con ese mismo nombre en la pantalla de costos (pestaña
+  // costos_tienda, sección «Otros canales»), para los nombres que no están ni en App Productos ni en Costos JP.
+  const aMano = vigentes(manuales);
   const titulos = (meta.data.sheets ?? []).map((h) => String(h.properties?.title ?? ''));
   const costoDe = new Map(prod.map((f) => [String(f[0]).trim().toLowerCase(), Number(f[2]) || 0]));
   const sinTilde = (t: string) => t.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
@@ -171,7 +177,7 @@ async function mayorista(desde: string, hasta: string) {
       } else if (!a && !actual.vendedor && r[1]) actual.vendedor = String(r[1]).trim();
       const q = Number(String(r[2] ?? '').replace(/\D/g, '')) || 0, nombre = String(r[3] ?? '').trim();
       if (q && nombre) {
-        const c = costo(nombre, actual.fecha) || costoJP(nombre);
+        const c = costo(nombre, actual.fecha) || costoJP(nombre) || aMano.get(normalizar(nombre)) || 0;
         if (!c) actual.sinCosto.push(nombre);
         actual.costo += q * (c + (String(r[4]).toUpperCase() === 'TRUE' ? GRABADO : 0));
       }
@@ -187,7 +193,7 @@ async function mayorista(desde: string, hasta: string) {
     neto += n; costoT += p.costo; iibb += ib; debcred += dc;
     if (p.sinCosto.length) sinCosto++;
     return { id: p.cliente || `Pedido ${i + 1}`, fecha: p.fecha, detalle: `${p.vendedor ? `${p.vendedor} · ` : ''}${fact ? 'con factura' : 'sin factura'}${p.sinCosto.length ? ` · sin costo: ${p.sinCosto.join(', ')}` : ''}`,
-      venta: n, costo: p.costo, ganancia: n - p.costo - ib - dc, sinCosto: p.sinCosto.length > 0 };
+      venta: n, costo: p.costo, ganancia: n - p.costo - ib - dc, sinCosto: p.sinCosto.length > 0, faltan: p.sinCosto };
   });
   const lineas: Linea[] = [
     { clave: 'venta', nombre: 'Venta neta', monto: neto, nota: 'monto total − IVA del Excel mayorista' },

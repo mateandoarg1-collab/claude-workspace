@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import AppHeader from '../../components/AppHeader';
 import CostosAdicionales from '../../components/CostosAdicionales';
+import CostosOtrosCanales from '../../components/CostosOtrosCanales';
+import { anotarCuenta } from '@/lib/costosFaltantes';
 import type { CostoAdicional } from '@/lib/costosAdicionales';
 
 type CostoProducto = { producto: string; costo: number; actualizado: string; desde: string };
@@ -133,6 +135,11 @@ export default function CostosTienda() {
     vendidos: productos.filter((p) => p.unidades > 0).length,
     todos: productos.length,
   };
+  // El aviso «Faltan X costos» del botón Cargar costos toma de acá la cuenta al día de la tienda.
+  const faltanTienda = data ? cuentas.sinCosto : null;
+  useEffect(() => {
+    if (faltanTienda != null) anotarCuenta('tienda', faltanTienda);
+  }, [faltanTienda]);
   // Por defecto: los sin costo si hay, si no los vendidos.
   const activo: Filtro = filtro ?? (cuentas.sinCosto ? 'sinCosto' : 'vendidos');
   const lista = useMemo(() => {
@@ -149,6 +156,7 @@ export default function CostosTienda() {
         <Link href="/rentabilidad-tienda" className="text-sm text-slate-400 hover:text-emerald-300">← Volver a la rentabilidad</Link>
         {err && <p className="text-sm text-rose-400">{err}</p>}
         {!data && !err && <p className="text-sm text-slate-500">Cargando…</p>}
+        <CostosOtrosCanales />
         {data && (
           <>
             <section className="bg-slate-900 rounded-2xl border border-slate-800 p-4 sm:p-5">

@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import AppHeader from '../../components/AppHeader';
 import CostosAdicionales from '../../components/CostosAdicionales';
+import CostosOtrosCanales from '../../components/CostosOtrosCanales';
+import { anotarCuenta } from '@/lib/costosFaltantes';
 import type { CostoAdicional } from '@/lib/costosAdicionales';
 
 type Publicacion = {
@@ -112,6 +114,11 @@ export default function CostosMeli() {
       .sort((a, b) => b.sinCosto30 - a.sinCosto30 || b.vendidas30 - a.vendidas30 || a.titulo.localeCompare(b.titulo));
   }, [data, busqueda, filtro]);
   const faltan = (data?.publicaciones ?? []).filter(sinCosto).length;
+  // El aviso «Faltan X costos» del botón Cargar costos toma de acá la cuenta al día de Mercado Libre.
+  const faltanMeli = data ? faltan : null;
+  useEffect(() => {
+    if (faltanMeli != null) anotarCuenta('meli', faltanMeli);
+  }, [faltanMeli]);
 
   const guardado = (p: Publicacion, costo: number) =>
     setData((d) => d && { ...d, publicaciones: d.publicaciones.map((x) => (clave(x) === clave(p) ? { ...x, costo, sinCosto30: 0 } : x)) });
@@ -123,6 +130,7 @@ export default function CostosMeli() {
         <Link href="/rentabilidad-meli" className="text-sm text-slate-400 hover:text-emerald-300">← Volver a la rentabilidad</Link>
         {err && <p className="text-sm text-rose-400">No se pudieron leer los costos: {err}</p>}
         {!data && !err && <p className="text-sm text-slate-500">Cargando publicaciones…</p>}
+        <CostosOtrosCanales />
 
         {data && (
           <>

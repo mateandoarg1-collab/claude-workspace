@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import AppHeader from './AppHeader';
+import BotonCostos from './BotonCostos';
 
 // Página de rentabilidad VARIABLE de Local y Mayorista (lee /api/rentabilidad/canal). Cascada desde la venta neta
 // hasta la ganancia, y la lista de pedidos con su ganancia. Sin costos fijos (van a la cuenta general de la empresa).
@@ -41,13 +42,16 @@ export default function RentabilidadCanal({ canal, titulo }: { canal: 'local' | 
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <AppHeader title={titulo} subtitle="Rentabilidad variable · neto de IVA · sin costos fijos" />
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-5 space-y-4">
-        <div className="flex gap-1 bg-slate-900 border border-slate-800 rounded-lg p-1 w-fit text-sm overflow-x-auto max-w-full">
-          {PERIODOS.map((p) => (
-            <button key={p.id} onClick={() => setPeriodo(p.id)}
-              className={`px-3 py-1.5 rounded-md whitespace-nowrap ${periodo === p.id ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-slate-100'}`}>
-              {p.label}
-            </button>
-          ))}
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex gap-1 bg-slate-900 border border-slate-800 rounded-lg p-1 w-fit text-sm overflow-x-auto max-w-full">
+            {PERIODOS.map((p) => (
+              <button key={p.id} onClick={() => setPeriodo(p.id)}
+                className={`px-3 py-1.5 rounded-md whitespace-nowrap ${periodo === p.id ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-slate-100'}`}>
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <BotonCostos href="/rentabilidad-tienda/costos#otros-canales" />
         </div>
         {canal === 'local' && (
           <div className="flex gap-1 bg-slate-900 border border-slate-800 rounded-lg p-1 w-fit text-sm">

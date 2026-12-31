@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import AppHeader from '../components/AppHeader';
+import BotonCostos from '../components/BotonCostos';
 import type { EnvioSuelto, Venta } from '@/lib/internacional';
 
 // Rentabilidad de las ventas internacionales: lo cobrado en Stripe − comisión − envío de Leo (FedEx) − costo de
@@ -81,6 +82,7 @@ export default function Page() {
             <option value="todo">Desde mar 25</option>
             {meses.map((m) => <option key={m} value={m}>{nomMes(m)}</option>)}
           </select>
+          <div className="ml-auto"><BotonCostos href="/rentabilidad-tienda/costos#otros-canales" /></div>
         </div>
 
         {err && <div className={`${caja} text-rose-300 text-sm`}>Error: {err}</div>}

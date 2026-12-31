@@ -8,6 +8,7 @@
 //  - Costos de producto: data/internacional/costos.json (SKU maestro; lo arma data/internacional/armar_costos.py).
 // La tienda no cobra envío (envío gratis), así que el envío de Leo es costo nuestro.
 import costos from '@/data/internacional/costos.json';
+import { getCostosTienda, normalizar, vigentes, type CostoProducto } from './costosTienda';
 
 const SHEET = '1gfrqj9p6IQ97Q8geLnjJG-KgbvJFIpL3Hx4D5M8l0J8';
 const SHOP = 'mateando-com.myshopify.com';
@@ -153,12 +154,16 @@ async function dolares(): Promise<{ hoy: number; meses: Record<string, number> }
 }
 
 export async function internacional() {
-  const [env, cs, os, dol] = await Promise.all([
+  const [env, cs, os, dol, manuales] = await Promise.all([
     envios(),
     cargos(Date.parse('2025-03-01') / 1000),
     ordenes().catch(() => [] as Orden[]),
     dolares(),
+    getCostosTienda().catch(() => [] as CostoProducto[]),
   ]);
+  // Productos que no están en costos.json: vale el costo cargado a mano con ese mismo nombre en la pantalla de costos
+  // (pestaña costos_tienda, sección «Otros canales», 31-dic-2026).
+  const aMano = vigentes(manuales);
 
   const ventas: Venta[] = cs
     .filter((c) => c.currency === 'usd' || c.balance_transaction)
@@ -193,7 +198,8 @@ export async function internacional() {
 
       const productos = (o?.line_items ?? []).map((l) => {
         const k = COSTOS[l.title.trim()];
-        return { titulo: l.title.trim(), cantidad: l.quantity, costo: k?.costo_ars != null ? k.costo_ars * l.quantity : null, supuesto: !!k?.duda };
+        const unidad = k?.costo_ars ?? aMano.get(normalizar(l.title)) ?? null;
+        return { titulo: l.title.trim(), cantidad: l.quantity, costo: unidad != null ? unidad * l.quantity : null, supuesto: !!k?.duda };
       });
       const costoArs = productos.length && productos.every((p) => p.costo != null) ? productos.reduce((s, p) => s + p.costo!, 0) : null;
       const netoUsd = cobradoUsd - devueltoUsd - comisionUsd;

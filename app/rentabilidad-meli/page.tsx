@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AppHeader from '../components/AppHeader';
+import BotonCostos from '../components/BotonCostos';
 import Ventas, { type VentaFila } from './Ventas';
 import { Tarjeta, nomDia, num, porc } from '../components/TarjetaKpi';
 import { describirAdicional, type CostoAdicional } from '@/lib/costosAdicionales';
@@ -108,9 +109,7 @@ export default function RentabilidadMeli() {
                 Actualizado {new Date(d.actualizado).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
               </span>
             )}
-            <Link href="/rentabilidad-meli/costos" className="text-sm rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-slate-200 hover:border-emerald-600 hover:text-emerald-300">
-              Cargar costos
-            </Link>
+            <BotonCostos href="/rentabilidad-meli/costos" />
           </div>
         </div>
 
