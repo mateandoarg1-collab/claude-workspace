@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-type Estado = { revision: string; ultimoTildado: string; estado: string; resumen: string; pendientes: number | null; sesionVencida?: boolean };
+type Estado = { revision: string; ultimoTildado: string; estado: string; resumen: string; pendientes: number | null; sesionVencida?: boolean; ingreso?: string };
 
 const hace = (iso: string, ahora: number) => {
   if (!iso) return 'nunca';
@@ -43,8 +43,14 @@ export default function AvisoTildador() {
       <div className="rounded-xl border border-rose-700 bg-rose-950/60 px-4 py-3 text-sm">
         <div className="font-bold text-rose-300 text-base">🚨 FALLÓ SESIÓN EMPRETIENDA, NO ESTAMOS TILDANDO COMPROBANTES!</div>
         <div className="text-rose-200/80 mt-0.5">
-          Abrí la Terminal y escribí <b>loginempre</b> para iniciar sesión de nuevo. Último tildado {hace(e.ultimoTildado, ahora)}.
+          {e.ingreso ? 'Iniciá sesión de nuevo desde acá, con tu PIN.' : <>Abrí la Terminal y escribí <b>loginempre</b> para iniciar sesión de nuevo.</>} Último tildado{' '}
+          {hace(e.ultimoTildado, ahora)}.
         </div>
+        {e.ingreso ? (
+          <a href={e.ingreso} target="_blank" rel="noopener noreferrer" className="mt-3 block w-full sm:w-auto sm:inline-block rounded-lg bg-rose-600 px-5 py-3 text-center text-base font-bold text-white active:bg-rose-700">
+            Iniciar sesión
+          </a>
+        ) : null}
       </div>
     );
   const minRev = e.revision ? (ahora - Date.parse(e.revision)) / 60000 : Infinity;

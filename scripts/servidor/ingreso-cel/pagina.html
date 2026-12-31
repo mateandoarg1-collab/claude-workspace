@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ingreso Empretienda</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;background:#f4f1ea;color:#22301f;font:16px/1.45 system-ui,-apple-system,sans-serif;overscroll-behavior:none}
+main{max-width:460px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 12px 12px}
+h1{font-size:20px;margin:6px 0 14px}
+.caja{background:#fff;border:1px solid #ddd6c8;border-radius:14px;padding:16px;margin-bottom:12px}
+p{margin:0 0 12px}.chico{font-size:14px;color:#5e675a}.error{color:#a32015;font-weight:600;margin-top:10px}
+input{width:100%;font-size:18px;padding:12px;border:1px solid #b9b3a4;border-radius:10px;background:#fff;color:inherit}
+button{font:600 17px system-ui,sans-serif;border:0;border-radius:10px;padding:13px 14px;background:#2f5d3a;color:#fff}
+button:disabled{opacity:.5}button.gris{background:#e6e0d2;color:#22301f}.ancho{width:100%}
+.titulo{font-weight:700;font-size:18px;margin-bottom:6px}
+.fila{display:flex;gap:6px;margin-top:6px}.fila>*{flex:1;min-width:0}.fila input{flex:3}.fila button{padding:12px 6px;font-size:15px;white-space:nowrap}
+#vista{padding:8px}#pantalla{margin-top:8px;border-radius:8px;overflow:hidden;background:#ddd6c8;touch-action:none}
+.giro{width:26px;height:26px;border:3px solid #ddd6c8;border-top-color:#2f5d3a;border-radius:50%;animation:g 1s linear infinite;margin-bottom:10px}
+@keyframes g{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.giro{animation-duration:4s}}
+</style></head><body><main>
+<h1 id="titulo">Ingreso a Empretienda</h1>
+
+<section id="s-pin" class="caja" hidden>
+  <p>Poné tu PIN.</p>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN">
+  <button id="b-pin" class="ancho" style="margin-top:10px">Entrar</button>
+  <div id="e-pin" class="error" role="alert"></div>
+</section>
+
+<section id="s-inicio" class="caja" hidden>
+  <div class="titulo" id="i-titulo"></div>
+  <p id="i-texto"></p>
+  <button id="b-abrir" class="ancho">Iniciar sesión</button>
+  <p class="chico" id="i-ultimo" style="margin:12px 0 0"></p>
+</section>
+
+<section id="s-espera" class="caja" hidden>
+  <div class="giro"></div>
+  <div class="titulo" id="w-titulo"></div>
+  <p id="w-texto"></p>
+  <p class="chico" id="w-tiempo"></p>
+  <button id="b-cancelar" class="gris ancho">Cancelar</button>
+</section>
+
+<section id="vista" class="caja" hidden>
+  <div class="fila" style="margin-top:0"><input id="texto" type="text" placeholder="Escribí acá" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Texto para la ventana">
+    <button id="b-ver" class="gris">Ocultar</button></div>
+  <div class="fila"><button id="b-escribir" style="flex:2">Escribir</button><button id="b-borrar" class="gris">⌫ Borrar</button><button id="b-enter" class="gris">Enter</button></div>
+  <p class="chico" id="ayuda" role="status" style="margin:8px 2px 0">Tocá el casillero en la ventana, escribí arriba y apretá «Escribir».</p>
+  <div id="pantalla"></div>
+  <button id="b-cerrar" class="gris ancho" style="margin-top:8px">Cerrar sin entrar</button>
+</section>
+</main><script type="module" src="pagina.js"></script></body></html>
