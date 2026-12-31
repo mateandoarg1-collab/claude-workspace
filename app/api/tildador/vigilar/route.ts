@@ -26,7 +26,7 @@ function problema(v: Record<string, unknown>, ahora: number): string | null {
   const ultimo = Date.parse(String(v.ultimo_tildado ?? ''));
   const desde = Number.isFinite(ultimo) ? ` Último tildado hace ${hace(ahora - ultimo)}.` : '';
   if (v.sesion_vencida)
-    return `Se cerró la sesión de Empretienda del servidor. ${process.env.INGRESO_CEL_URL ? `Iniciá sesión desde el celular o la compu, con tu PIN: ${process.env.INGRESO_CEL_URL}` : 'En la Mac abrí la Terminal y escribí loginempre.'}\n\n${desde.trim()}`;
+    return `Se cerró la sesión de Empretienda del servidor. ${process.env.INGRESO_CEL_URL ? `Iniciá sesión desde el celular o la compu acá: ${process.env.INGRESO_CEL_URL}#abrir` : 'En la Mac abrí la Terminal y escribí loginempre.'}\n\n${desde.trim()}`;
   if (!Number.isFinite(revision) || ahora - revision > SIN_REVISAR_MIN * 60000)
     return `El tildador no revisa comprobantes hace ${Number.isFinite(revision) ? hace(ahora - revision) : 'mucho'} (¿servidor caído o trabado?).${desde}`;
   if (String(v.estado) === 'error') {

@@ -5,6 +5,9 @@ const pedir = async (ruta, datos) => {
 };
 const mostrar = (id) => ['s-pin', 's-inicio', 's-espera', 'vista'].forEach((s) => { $(s).hidden = s !== id; });
 const AYUDA = $('ayuda').textContent;
+// El botón del panel y el link del mail terminan en #abrir: si la sesión está vencida, la ventana se abre sola
+let abrirSola = location.hash === '#abrir';
+if (abrirSola) history.replaceState(null, '', location.pathname);
 let rfb = null, conectando = false, reloj, luz = null;
 
 const hace = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
@@ -55,7 +58,11 @@ function pintar(e) {
 async function mirar() {
   clearTimeout(reloj);
   let e = {};
-  try { e = await pedir('estado'); pintar(e); } catch { /* sin señal: reintenta */ }
+  try {
+    e = await pedir('estado');
+    if (abrirSola && e.codigo === 200) { abrirSola = false; if (e.vencida && !['esperando', 'lista', 'guardando'].includes(e.fase)) { despierto(); e = await pedir('abrir', {}); } }
+    pintar(e);
+  } catch { /* sin señal: reintenta */ }
   if (e.codigo !== 401) reloj = setTimeout(mirar, ['esperando', 'lista', 'guardando'].includes(e.fase) ? 2000 : 15000);
 }
 const despierto = async () => { try { luz ??= await navigator.wakeLock?.request('screen'); } catch {} };
@@ -70,6 +77,7 @@ $('b-pin').onclick = async () => {
   } catch { $('e-pin').textContent = 'Sin conexión. Probá de nuevo.'; }
   $('b-pin').disabled = false;
 };
+$('pin').oninput = () => { if ($('pin').value.length === 4) $('b-pin').click(); };
 $('pin').onkeydown = (ev) => { if (ev.key === 'Enter') $('b-pin').click(); };
 $('b-abrir').onclick = async () => { $('b-abrir').disabled = true; despierto(); try { pintar(await pedir('abrir', {})); } catch {} $('b-abrir').disabled = false; mirar(); };
 $('b-cancelar').onclick = $('b-cerrar').onclick = async () => { try { pintar(await pedir('cerrar', {})); } catch {} mirar(); };

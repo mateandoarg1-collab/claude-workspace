@@ -24,8 +24,8 @@ button:disabled{opacity:.5}button.gris{background:#e6e0d2;color:#22301f}.ancho{w
 <h1 id="titulo">Ingreso a Empretienda</h1>
 
 <section id="s-pin" class="caja" hidden>
-  <p>Poné tu PIN.</p>
-  <input id="pin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN">
+  <p>Poné tu PIN. Se pide una sola vez en este celular.</p>
+  <input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN">
   <button id="b-pin" class="ancho" style="margin-top:10px">Entrar</button>
   <div id="e-pin" class="error" role="alert"></div>
 </section>

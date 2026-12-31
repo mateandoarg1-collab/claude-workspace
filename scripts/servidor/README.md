@@ -63,8 +63,9 @@ página con PIN → abre la ventana de login en tamaño celular. Código en `scr
 instala): servicio `ingreso-cel` en 127.0.0.1:6090, publicado por Caddy con HTTPS en el 443 (`201-32-131-251.sslip.io`; el 80 es
 de la app de despacho). Usa su propia pantalla `:98` y el candado `.navegador`; x11vnc y websockify solo viven mientras
 se inicia sesión (10 min como mucho). Link secreto y hash del PIN en `/root/.ingreso-cel.json` (nunca al repo); el link va en
-`INGRESO_CEL_URL` de Vercel. PIN: en la Mac, `pincelu` (`pin-celu.sh`). Bloqueo: 5 PINes mal → 15 min, y se duplica; los
-celulares que ya entraron cuentan aparte. Registro: `journalctl -u ingreso-cel`.
+`INGRESO_CEL_URL` de Vercel. PIN: en la Mac, `pincelu` (`pin-celu.sh`). Es de 4 números y se pide una
+vez por celular (cookie de 300 días firmada con el PIN: cambiar el PIN los olvida a todos). 5 PINes mal → 15 min, 10 → 1 h,
+15 → no se suma ningún celular nuevo hasta cambiar el PIN; los reconocidos siguen entrando. Registro: `journalctl -u ingreso-cel`.
 
 A mano, en el servidor:
 

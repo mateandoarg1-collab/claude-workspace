@@ -23,56 +23,49 @@ const VNC = 5900 + PANTALLA, WS = 6000 + PANTALLA; // 5998 y 6098
 const ANCHO = 500, ALTO = 800; // Chromium no baja de 500 de ancho
 const ESPERA_CANDADO_S = 26 * 60; // una pasada del tildador se corta sola a los 25 min
 const VENTANA_MS = 10 * 60_000; // tiempo para iniciar sesión desde que se abre la ventana
-const SESION_MS = 60 * 60_000;
+const INTENTOS = `${CFG}.intentos`;
 
 const cfg = () => JSON.parse(fs.readFileSync(CFG, 'utf8'));
 const log = (...a) => console.log(new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }), ...a);
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- PIN ----------
-const sesiones = new Map(); // id de cookie → vence
-// Los celulares que ya entraron una vez (cookie firmada) cuentan los intentos aparte: el botón está en el panel, que no
-// tiene clave, y un desconocido probando PINes no tiene que poder dejar bloqueado a Juampi.
-const intentos = { conocido: { fallos: 0, bloqueos: 0, hasta: 0 }, nuevo: { fallos: 0, bloqueos: 0, hasta: 0 } };
+// El PIN (4 números) se pide una sola vez por celular: después queda reconocido con una cookie firmada con el PIN (si el
+// PIN cambia, deja de valer). Como el botón está en el panel, que no tiene clave, los intentos fallidos se frenan fuerte:
+// 5 → 15 min, 10 → 1 h, 15 → no se suma ningún celular nuevo hasta elegir otro PIN (pincelu). Los reconocidos ni se enteran.
 const firma = (id, pin) => createHmac('sha256', pin.hash).update(id).digest('hex');
-function equipoConocido(req, pin) {
-  const m = /(?:^|;\s*)equipo=([0-9a-f]{32})\.([0-9a-f]{64})/.exec(req.headers.cookie ?? '');
-  return !!m && timingSafeEqual(Buffer.from(m[2]), Buffer.from(firma(m[1], pin)));
+function reconocido(req) {
+  const pin = cfg().pin, m = /(?:^|;\s*)equipo=([0-9a-f]{32})\.([0-9a-f]{64})/.exec(req.headers.cookie ?? '');
+  return !!pin && !!m && timingSafeEqual(Buffer.from(m[2]), Buffer.from(firma(m[1], pin)));
 }
 
-function probarPin(req, pin) {
+function leerIntentos(pin) { // en disco, para que reiniciar el servicio no los borre; un PIN nuevo arranca de cero
+  try { const i = JSON.parse(fs.readFileSync(INTENTOS, 'utf8')); if (i.sal === pin.sal) return i; } catch {}
+  return { sal: pin.sal, fallos: 0, hasta: 0 };
+}
+function probarPin(pin) {
   const guardado = cfg().pin;
   if (!guardado) return { error: 'Todavía no hay un PIN elegido. En la Mac: Terminal → pincelu.' };
-  const quien = equipoConocido(req, guardado) ? 'conocido' : 'nuevo', i = intentos[quien];
-  const espera = () => ({ error: `Demasiados intentos. Probá de nuevo en ${Math.ceil((i.hasta - Date.now()) / 60000)} min.` });
-  if (Date.now() < i.hasta) return espera();
-  const hash = scryptSync(String(pin ?? '').slice(0, 64), guardado.sal, 32);
-  if (timingSafeEqual(hash, Buffer.from(guardado.hash, 'hex'))) {
-    Object.assign(i, { fallos: 0, bloqueos: 0, hasta: 0 });
-    const id = randomBytes(32).toString('hex'), equipo = randomBytes(16).toString('hex');
-    sesiones.set(id, Date.now() + SESION_MS);
-    log(`PIN correcto (equipo ${quien})`);
-    return { id, equipo: `${equipo}.${firma(equipo, guardado)}` };
+  const i = leerIntentos(guardado);
+  const guardar = () => fs.writeFileSync(INTENTOS, JSON.stringify(i), { mode: 0o600 });
+  const freno = () => (i.fallos >= 15 ? { error: 'Demasiados intentos. Para sumar un celular hay que elegir otro PIN: en la Mac, Terminal → pincelu.' }
+    : Date.now() < i.hasta ? { error: `Demasiados intentos. Probá de nuevo en ${Math.ceil((i.hasta - Date.now()) / 60000)} min.` } : null);
+  if (freno()) return freno();
+  if (timingSafeEqual(scryptSync(String(pin ?? '').slice(0, 64), guardado.sal, 32), Buffer.from(guardado.hash, 'hex'))) {
+    i.fallos = 0; i.hasta = 0; guardar();
+    const id = randomBytes(16).toString('hex');
+    log('PIN correcto: celular reconocido');
+    return { equipo: `${id}.${firma(id, guardado)}` };
   }
-  log(`PIN incorrecto (equipo ${quien})`);
-  if (++i.fallos >= 5) {
-    i.fallos = 0;
-    i.hasta = Date.now() + 15 * 60_000 * 2 ** Math.min(i.bloqueos++, 6); // 15 min, 30, 60… hasta 16 h
-    return espera();
-  }
-  return { error: `PIN incorrecto. ${i.fallos === 4 ? 'Te queda 1 intento' : `Te quedan ${5 - i.fallos} intentos`}.` };
-}
-
-function conSesion(req) {
-  const id = /(?:^|;\s*)ingreso=([0-9a-f]{64})/.exec(req.headers.cookie ?? '')?.[1];
-  const vence = id && sesiones.get(id);
-  if (!vence) return false;
-  if (vence < Date.now()) { sesiones.delete(id); return false; }
-  return true;
+  i.fallos++;
+  if (i.fallos % 5 === 0) i.hasta = Date.now() + (i.fallos === 5 ? 15 : 60) * 60_000;
+  guardar(); log(`PIN incorrecto (${i.fallos})`);
+  const quedan = 5 - (i.fallos % 5);
+  return freno() ?? { error: `PIN incorrecto. ${quedan === 1 ? 'Te queda 1 intento' : `Te quedan ${quedan} intentos`}.` };
 }
 
 // ---------- ventana ----------
-let fase = 'apagada', mensaje = '', hijos = {}, reloj = null, desde = 0;
+let fase = 'apagada', mensaje = '', hijos = {}, reloj = null, desde = 0, cerrada = 0;
 const ACTIVA = ['esperando', 'lista', 'guardando'];
 
 const matar = (h, senal = 'SIGTERM') => { if (h && h.exitCode === null && h.signalCode === null) try { process.kill(-h.pid, senal); } catch {} };
@@ -85,7 +78,7 @@ function cortarVista() { matar(hijos.ws); matar(hijos.vnc); hijos.ws = hijos.vnc
 
 async function apagar(nueva, texto = '') {
   clearTimeout(reloj);
-  fase = nueva; mensaje = texto;
+  fase = nueva; mensaje = texto; cerrada = Date.now();
   cortarVista();
   const { login, xvfb } = hijos;
   hijos = {};
@@ -144,10 +137,14 @@ async function abrir() {
 }
 
 const leerArchivo = (f) => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return ''; } };
-const estado = () => ({
-  fase, mensaje, desde, vencida: fs.existsSync(`${TILDADOR}/.sesion_vencida`), ultimoTildado: leerArchivo(`${TILDADOR}/.ultimo_tildado`),
-  ancho: ANCHO, alto: ALTO,
-});
+function estado() {
+  let marca = 0; // cuándo se vio vencida la sesión (0 = está bien)
+  try { marca = fs.statSync(`${TILDADOR}/.sesion_vencida`).mtimeMs; } catch {}
+  // El «ya entraste» vale hasta que la sesión vuelva a vencer; los avisos de error, media hora
+  if ((fase === 'ok' && marca > cerrada) || (['error', 'vencio'].includes(fase) && Date.now() - cerrada > 30 * 60_000)) { fase = 'apagada'; mensaje = ''; }
+  return { fase, mensaje, desde, vencida: marca > 0 && fase !== 'ok', ultimoTildado: leerArchivo(`${TILDADOR}/.ultimo_tildado`),
+    ancho: ANCHO, alto: ALTO };
+}
 
 // ---------- web ----------
 const TIPOS = { '.js': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8' };
@@ -187,18 +184,17 @@ const servidor = http.createServer(async (req, res) => {
     if (req.method === 'GET') {
       if (r.resto === '/') return archivo(res, path.join(AQUI, 'pagina.html'));
       if (r.resto === '/pagina.js') return archivo(res, path.join(AQUI, 'pagina.js'));
-      if (!conSesion(req)) return json(res, 401, { error: 'pin' });
+      if (!reconocido(req)) return json(res, 401, { error: 'pin' });
       if (r.resto === '/estado') return json(res, 200, estado());
       if (/^\/novnc\/(core|vendor)\/[\w./-]+\.js$/.test(r.resto) && !r.resto.includes('..')) return archivo(res, NOVNC + r.resto.slice(6));
     } else if (req.method === 'POST' && mismoOrigen(req)) {
       if (r.resto === '/pin') {
         const { pin } = JSON.parse(await cuerpo(req));
-        const p = probarPin(req, pin);
-        if (!p.id) return json(res, 403, { error: p.error });
-        const comun = `Path=/${r.token}/; HttpOnly; Secure; SameSite=Lax; Max-Age=`;
-        return json(res, 200, { ok: true }, { 'Set-Cookie': [`ingreso=${p.id}; ${comun}${SESION_MS / 1000}`, `equipo=${p.equipo}; ${comun}${300 * 86400}`] });
+        const p = probarPin(pin);
+        if (!p.equipo) return json(res, 403, { error: p.error });
+        return json(res, 200, { ok: true }, { 'Set-Cookie': `equipo=${p.equipo}; Path=/${r.token}/; HttpOnly; Secure; SameSite=Lax; Max-Age=${300 * 86400}` });
       }
-      if (!conSesion(req)) return json(res, 401, { error: 'pin' });
+      if (!reconocido(req)) return json(res, 401, { error: 'pin' });
       if (r.resto === '/abrir') { abrir().catch((e) => apagar('error', e.message)); return json(res, 200, estado()); }
       if (r.resto === '/cerrar') { if (ACTIVA.includes(fase)) apagar('apagada'); return json(res, 200, estado()); }
     }
@@ -208,7 +204,7 @@ const servidor = http.createServer(async (req, res) => {
 
 servidor.on('upgrade', (req, socket, cabeza) => {
   let ok = false;
-  try { ok = ruta(req)?.resto === '/ws' && conSesion(req) && mismoOrigen(req) && fase === 'lista'; } catch {}
+  try { ok = ruta(req)?.resto === '/ws' && reconocido(req) && mismoOrigen(req) && fase === 'lista'; } catch {}
   if (!ok) return socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
   const a = net.connect(WS, '127.0.0.1', () => {
     const h = Object.entries(req.headers).filter(([k]) => k !== 'cookie').map(([k, v]) => `${k}: ${v}`).join('\r\n');
@@ -219,6 +215,5 @@ servidor.on('upgrade', (req, socket, cabeza) => {
   a.on('error', fin); socket.on('error', fin); a.on('close', fin); socket.on('close', fin);
 });
 
-setInterval(() => { for (const [id, v] of sesiones) if (v < Date.now()) sesiones.delete(id); }, 600_000).unref();
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, async () => { if (ACTIVA.includes(fase)) await apagar('apagada'); process.exit(0); });
 servidor.listen(PUERTO, '127.0.0.1', () => log(`Ingreso desde el celular en 127.0.0.1:${PUERTO}`));

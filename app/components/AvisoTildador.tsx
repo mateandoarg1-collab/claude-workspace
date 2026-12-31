@@ -43,7 +43,7 @@ export default function AvisoTildador() {
       <div className="rounded-xl border border-rose-700 bg-rose-950/60 px-4 py-3 text-sm">
         <div className="font-bold text-rose-300 text-base">🚨 FALLÓ SESIÓN EMPRETIENDA, NO ESTAMOS TILDANDO COMPROBANTES!</div>
         <div className="text-rose-200/80 mt-0.5">
-          {e.ingreso ? 'Iniciá sesión de nuevo desde acá, con tu PIN.' : <>Abrí la Terminal y escribí <b>loginempre</b> para iniciar sesión de nuevo.</>} Último tildado{' '}
+          {e.ingreso ? 'Iniciá sesión de nuevo desde acá.' : <>Abrí la Terminal y escribí <b>loginempre</b> para iniciar sesión de nuevo.</>} Último tildado{' '}
           {hace(e.ultimoTildado, ahora)}.
         </div>
         {e.ingreso ? (
