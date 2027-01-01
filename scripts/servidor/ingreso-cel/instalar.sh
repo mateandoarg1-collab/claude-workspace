@@ -26,7 +26,9 @@ cat > /etc/caddy/Caddyfile <<'C'
 	auto_https disable_redirects
 	admin off
 }
-201-32-131-251.sslip.io {
+# El nombre que da DonWeb. sslip.io queda por los links viejos: el router de Juampi no lo resuelve (NXDOMAIN,
+# 1-ene-2027) y la página «no cargaba».
+vps-6561125-x.dattaweb.com, 201-32-131-251.sslip.io {
 	tls {
 		issuer acme {
 			disable_http_challenge

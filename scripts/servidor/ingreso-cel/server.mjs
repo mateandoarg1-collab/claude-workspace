@@ -26,7 +26,7 @@ const VENTANA_MS = 10 * 60_000; // tiempo para iniciar sesión desde que se abre
 const INTENTOS = `${CFG}.intentos`;
 
 const cfg = () => JSON.parse(fs.readFileSync(CFG, 'utf8'));
-const log = (...a) => console.log(new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }), ...a);
+const log = (...a) => console.log(new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hourCycle: 'h23' }), ...a);
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- PIN ----------

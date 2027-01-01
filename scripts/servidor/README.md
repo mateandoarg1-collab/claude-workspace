@@ -60,7 +60,7 @@ cuando aparece el panel. El login de la Mac (perfil `~/tildar_profile` de la app
 
 **Desde el celular (desde 31-dic-2026):** botón «Iniciar sesión» del cartel rojo de `/canales` (y link en el mail del vigía) →
 página con PIN → abre la ventana de login en tamaño celular. Código en `scripts/servidor/ingreso-cel/` (`instalar.sh` lo
-instala): servicio `ingreso-cel` en 127.0.0.1:6090, publicado por Caddy con HTTPS en el 443 (`201-32-131-251.sslip.io`; el 80 es
+instala): servicio `ingreso-cel` en 127.0.0.1:6090, publicado por Caddy con HTTPS en el 443 (`vps-6561125-x.dattaweb.com`, el nombre que da DonWeb; el 80 es
 de la app de despacho). Usa su propia pantalla `:98` y el candado `.navegador`; x11vnc y websockify solo viven mientras
 se inicia sesión (10 min como mucho). Link secreto y hash del PIN en `/root/.ingreso-cel.json` (nunca al repo); el link va en
 `INGRESO_CEL_URL` de Vercel. PIN: en la Mac, `pincelu` (`pin-celu.sh`). Es de 4 números y se pide una

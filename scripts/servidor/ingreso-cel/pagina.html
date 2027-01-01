@@ -13,7 +13,7 @@ h1{font-size:20px;margin:6px 0 14px}
 p{margin:0 0 12px}.chico{font-size:14px;color:#5e675a}.error{color:#a32015;font-weight:600;margin-top:10px}
 input{width:100%;font-size:18px;padding:12px;border:1px solid #b9b3a4;border-radius:10px;background:#fff;color:inherit}
 button{font:600 17px system-ui,sans-serif;border:0;border-radius:10px;padding:13px 14px;background:#2f5d3a;color:#fff}
-button:disabled{opacity:.5}button.gris{background:#e6e0d2;color:#22301f}.ancho{width:100%}
+button:disabled{opacity:.5}button.gris{background:#e6e0d2;color:#22301f}.ancho{width:100%}a.boton{display:block;text-align:center;text-decoration:none;font-weight:600;font-size:17px;border-radius:10px;padding:13px 14px;background:#e6e0d2;color:#22301f}
 .titulo{font-weight:700;font-size:18px;margin-bottom:6px}
 .fila{display:flex;gap:6px;margin-top:6px}.fila>*{flex:1;min-width:0}.fila input{flex:3}.fila button{padding:12px 6px;font-size:15px;white-space:nowrap}
 #vista{padding:8px}#pantalla{margin-top:8px;border-radius:8px;overflow:hidden;background:#ddd6c8;touch-action:none}
@@ -22,6 +22,7 @@ button:disabled{opacity:.5}button.gris{background:#e6e0d2;color:#22301f}.ancho{w
 @media(prefers-reduced-motion:reduce){.giro{animation-duration:4s}}
 </style></head><body><main>
 <h1 id="titulo">Ingreso a Empretienda</h1>
+<a id="a-chrome" class="boton gris ancho" style="margin-bottom:12px" hidden>Abrir en Chrome</a>
 
 <section id="s-pin" class="caja" hidden>
   <p>Poné tu PIN. Se pide una sola vez en este celular.</p>

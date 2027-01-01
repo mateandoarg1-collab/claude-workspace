@@ -13,6 +13,10 @@ const hace = (iso: string, ahora: number) => {
   return h < 48 ? `hace ${h} h${min % 60 && h < 6 ? ` ${min % 60} min` : ''}` : `hace ${Math.floor(h / 24)} días`;
 };
 
+// En el iPhone el botón abre Chrome directo: en la ventana de Safari que abre el panel la página no le cargaba a Juampi
+// (1-ene-2027) y el celular queda reconocido (sin PIN) en Chrome. Si el panel ya está en Chrome, link común.
+const enChrome = (url: string) => (/iPhone|iPad|iPod/.test(navigator.userAgent) && !/CriOS/.test(navigator.userAgent) ? url.replace(/^https:/, 'googlechromes:') : url);
+
 // Aviso para Machado y el equipo: si el tildador de comprobantes (servidor de DonWeb, cada 5 min) está andando.
 // Rojo si la última revisión tiene más de 30 min o terminó con error.
 export default function AvisoTildador() {
@@ -47,7 +51,7 @@ export default function AvisoTildador() {
           {hace(e.ultimoTildado, ahora)}.
         </div>
         {e.ingreso ? (
-          <a href={e.ingreso} target="_blank" rel="noopener noreferrer" className="mt-3 block w-full sm:w-auto sm:inline-block rounded-lg bg-rose-600 px-5 py-3 text-center text-base font-bold text-white active:bg-rose-700">
+          <a href={enChrome(e.ingreso)} target={enChrome(e.ingreso) === e.ingreso ? '_blank' : undefined} rel="noopener noreferrer" className="mt-3 block w-full sm:w-auto sm:inline-block rounded-lg bg-rose-600 px-5 py-3 text-center text-base font-bold text-white active:bg-rose-700">
             Iniciar sesión
           </a>
         ) : null}

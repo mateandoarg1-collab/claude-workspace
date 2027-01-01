@@ -5,6 +5,10 @@ const pedir = async (ruta, datos) => {
 };
 const mostrar = (id) => ['s-pin', 's-inicio', 's-espera', 'vista'].forEach((s) => { $(s).hidden = s !== id; });
 const AYUDA = $('ayuda').textContent;
+// iPhone fuera de Chrome (link del mail o de WhatsApp): ofrece pasar a Chrome, donde el celular ya quedó reconocido
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !/CriOS/.test(navigator.userAgent)) {
+  $('a-chrome').href = location.href.replace(/^https:/, 'googlechromes:'); $('a-chrome').hidden = false;
+}
 // El botón del panel y el link del mail terminan en #abrir: si la sesión está vencida, la ventana se abre sola
 let abrirSola = location.hash === '#abrir';
 if (abrirSola) history.replaceState(null, '', location.pathname);
